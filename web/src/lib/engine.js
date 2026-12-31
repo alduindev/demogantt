@@ -1,10 +1,11 @@
 // Estado de la plataforma: consultas, reglas y acciones con sus permisos.
-import { add, diff, dow, fd, fitBlocks, pct, plural, valid } from './dates.js'
+import { add, diff, dow, fd, fitBlocks, iso, pct, plural, valid } from './dates.js'
 import { DSTATUS, EXT, OPEN, PRIO, PROJECT, START, STATUS, areaOf, baseActs, baseAreas, basePerms, baseRules, baseUsers, nrm, people, suggestConf, suggestReq } from './model.js'
+import { PLANS, fit, relative, template } from './plans.js'
 import { step } from './sim.js'
 import { uploads } from './sample.js'
 
-const KEY = 'ccl-se-v13'
+const KEY = 'ccl-se-v14'
 export let S = null
 export let storageFull = false
 let version = 0, dirty = true, IX = null
@@ -157,6 +158,7 @@ function syncParent(id) {
 export function saveAct(id, f) {
   const old = id && act(id)
   if (!can('acts')) return { err: 'Tu perfil no puede editar actividades.' }
+  if (!old && !S.cur && !projects().length) return { err: 'Primero crea un proyecto.' }
   const err = checkAct(f, id)
   if (err) return { err }
   if (!can('assign') && old && (String(old.own) !== String(f.own) || (old.sub || '') !== (f.sub || '') || old.sup !== f.sup)) return { err: 'Tu perfil no puede asignar responsables.' }
@@ -366,11 +368,61 @@ export function saveProject(id, f) {
   if (!can('projects')) return { err: 'Tu perfil no puede editar proyectos.' }
   if (!f.name.trim()) return { err: 'Escribe el nombre del proyecto.' }
   if (!valid(f.st) || !valid(f.en) || f.st > f.en) return { err: 'Revisa las fechas del proyecto.' }
+  if (f.event && (!valid(f.event) || f.event < f.st || f.event > f.en)) return { err: 'La fecha del evento debe estar entre el inicio y el fin.' }
+  const { plan, ...rest } = f
   let p = id && project(id)
-  if (p) Object.assign(p, f)
-  else { p = { off: false, ...f, id: ++S.n }; S.projects.push(p); const u = me(); if (u.pr !== 'all') u.pr.push(p.id) }
+  if (p) Object.assign(p, rest)
+  else { p = { off: false, ...rest, id: ++S.n }; S.projects.push(p); const u = me(); if (u.pr !== 'all') u.pr.push(p.id) }
+  if (plan !== undefined && isEmpty(p)) setPlan(p, plan)
   audit(`${id ? 'Editó' : 'Creó'} el proyecto “${p.name}”`); commit()
   return { id: p.id }
+}
+export const isEmpty = (p) => !S.acts.some((a) => a.p === p.id)
+/** Actividades de la plantilla elegida, con las fechas del proyecto. `k` es una plantilla o el número de otro proyecto. */
+const planItems = (p) => { const src = project(p.plan.k); return fit(PLANS[p.plan.k] ? template(p.plan.k) : relative(S.acts.filter((a) => a.p === p.plan.k), src), p) }
+function setPlan(p, k) {
+  delete p.plan
+  if (!k) return
+  p.plan = { k: PLANS[k] ? k : +k, map: {}, n: 0, per: 1 }
+  const n = planItems(p).length
+  if (n) Object.assign(p.plan, { n, per: Math.ceil(n / 25) }); else delete p.plan
+}
+/** Cuántas actividades de la plantilla ya se agregaron: { got, n }, o nulo si no hay nada pendiente. */
+export const planLeft = (p) => (p?.plan ? { got: Object.keys(p.plan.map).length, n: p.plan.n } : null)
+/** Responsables de una actividad de plantilla: los que trae, si existen; si no, alguien del área. */
+function crew(x, i) {
+  const on = S.users.filter((u) => u.on), has = (n) => on.some((u) => u.name === n), own = (x.own || []).filter(has)
+  if (own.length || x.own?.length === 0) return own
+  const load = {}
+  for (const a of template('feria').items) if (a.area === x.area) for (const o of a.own) if (has(o)) load[o] = (load[o] || 0) + 1
+  const L = on.filter((u) => u.role === 'res' && u.area === x.area).map((u) => u.name), usual = Object.keys(load).sort((a, b) => load[b] - load[a]).slice(0, 2), T = L.length ? L : usual.length ? usual : on.filter((u) => u.role === 'res').map((u) => u.name)
+  return T.length ? [T[i % T.length]] : []
+}
+/** El equipo agrega al cronograma las siguientes actividades de la plantilla, o todas. */
+function grow(p, all) {
+  const { map, per } = p.plan, items = planItems(p), left = items.filter((x) => !map[x.key]), by = p.coord || 'Equipo Ferias', fresh = new Set()
+  for (const x of all ? left : left.slice(0, per)) {
+    const { key, own, up, req, ...rest } = x
+    const a = { ...rest, id: ++S.n, p: p.id, up: map[up] || null, own: crew(x, key), sup: S.users.some((u) => u.on && u.name === x.sup) ? x.sup : defaultSup(x.area, p.id), out: structuredClone(x.out), req: [], prog: 0, done: '', upd: '' }
+    S.acts.push(a); map[key] = a.id; fresh.add(key); touch()
+    hist(a, 'Agregó la actividad al plan', by)
+    if (a.own.length) alert('asg', a, a.own, `${by} te asignó esta actividad.`)
+  }
+  for (const x of items) { const a = act(map[x.key]); if (a) for (const r of x.req) if (map[r] && act(map[r]) && (fresh.has(r) || fresh.has(x.key)) && !a.req.includes(map[r])) a.req.push(map[r]) }
+  touch()
+  if (all || left.length <= per) { delete p.plan; audit(`Terminó de armar el plan de “${p.name}”`, by) }
+}
+export function growNow(p) {
+  if (!can('acts') || !p.plan) return 'Tu perfil no puede agregar actividades.'
+  const n = p.plan.n - planLeft(p).got
+  grow(p, true); snapshot(); commit()
+  return `Se agregaron ${plural(n, 'actividad', 'actividades')}.`
+}
+/** Si alguien simula sin haber creado nada, el equipo abre un evento de ejemplo. */
+function example() {
+  const coord = S.users.find((u) => u.on && u.role === 'coo')?.name || '', p = { id: ++S.n, name: 'Feria de ejemplo', desc: 'Evento de demostración. Puedes cambiarle el nombre y las fechas.', st: S.day, en: add(S.day, 365), event: add(S.day, 352), coord, off: false }
+  S.projects.push(p); setPlan(p, 'feria'); S.cur = p.id
+  audit(`Creó el proyecto “${p.name}”`, coord || 'Sistema')
 }
 /** Agrega actividades leídas de Excel a un proyecto. */
 export function importActs(pid, items) {
@@ -422,16 +474,15 @@ export const setProject = (id) => { S.cur = id; commit() }
 export const say = (m) => { (S.chat[S.u] ||= []).push(m); S.chat[S.u] = S.chat[S.u].slice(-20); commit() }
 export const clearChat = () => { S.chat[S.u] = []; commit() }
 /** Nadie ha empezado: la simulación está en su primer día. */
-export const atZero = () => S.zero && S.day === START
+export const atZero = () => S.zero && S.day === S.d0
 /** Último día de los proyectos activos: ahí termina la simulación en vivo. */
-export const lastDay = () => S.projects.filter((p) => !p.off).map((p) => p.en).sort().at(-1) || S.day
+export const lastDay = () => S.projects.filter((p) => !p.off).map((p) => p.en).sort().at(-1) || (S.projects.length ? S.day : add(S.day, 365))
 export const advance = (n) => { for (let i = 0; i < n; i++) nextDay(); commit() }
-export const nextDay = () => { S.day = add(S.day, 1); step(); runRules(); if (dow(S.day) === 1) snapshot() }
-/** Empieza en 0, con el plan cargado y nada hecho, o con meses de trabajo ya simulados (`ahead`). */
+export const nextDay = () => { if (!S.projects.length) example(); S.day = add(S.day, 1); S.projects.forEach((p) => { if (p.plan && !p.off) grow(p) }); step(); runRules(); if (dow(S.day) === 1) snapshot() }
+/** Empieza vacío, en la fecha de hoy, o con el ejemplo de Tecnosalud y meses de trabajo ya simulados (`ahead`). */
 function init(ahead) {
-  const acts = baseActs()
-  if (!ahead) acts.forEach((a) => { a.prog = 0 })
-  S = { v: 13, zero: !ahead, day: START, r: 20271118, n: 1000, u: null, cur: 1, projects: [{ ...PROJECT }], acts, users: baseUsers(acts), areas: baseAreas(), perms: basePerms(), rules: baseRules(), dels: [], daily: [], exts: [], alerts: [], hist: [], audit: [], curve: [], chat: {} }
+  const base = baseActs(), acts = ahead ? base : [], day = ahead ? START : iso(new Date())
+  S = { v: 14, zero: !ahead, day, d0: day, r: 20271118, n: 1000, u: null, cur: ahead ? 1 : null, projects: ahead ? [{ ...PROJECT }] : [], acts, users: baseUsers(base), areas: baseAreas(), perms: basePerms(), rules: baseRules(), dels: [], daily: [], exts: [], alerts: [], hist: [], audit: [], curve: [], chat: {} }
   uploads.clear(); touch(); snapshot()
   if (!ahead) return
   while (S.day < OPEN) nextDay()
@@ -441,7 +492,7 @@ function init(ahead) {
 }
 export const reset = (ahead = false) => { const u = S.u; init(ahead); S.u = u; audit('Reinició la demostración'); commit() }
 export function start() {
-  try { const s = JSON.parse(localStorage.getItem(KEY)); if (s?.v === 13) S = s } catch { /* datos ilegibles: se empieza de nuevo */ }
+  try { const s = JSON.parse(localStorage.getItem(KEY)); if (s?.v === 14) S = s } catch { /* datos ilegibles: se empieza de nuevo */ }
   touch()
   if (!S) init()
 }

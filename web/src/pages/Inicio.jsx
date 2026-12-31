@@ -1,9 +1,10 @@
 import { useMemo } from 'react'
-import { CircleCheck, Clock, FileText, Flag, ListChecks, Play, TrendingUp } from 'lucide-react'
+import { CircleCheck, Clock, FileText, Flag, ListChecks, Play, Plus, TrendingUp } from 'lucide-react'
 import { DSTATUS } from '../lib/model.js'
-import { S, act, atZero, can, canJudge, getVersion, isMine, leaves, me, pendingExts, project, settleExt, status, summary, visible } from '../lib/engine.js'
+import { S, act, atZero, can, canJudge, getVersion, isMine, leaves, me, pendingExts, planLeft, project, settleExt, status, summary, visible } from '../lib/engine.js'
 import { advice, attention, byArea, byOwner, curve, dueWithin, isCritical, kpis, riskLevel, slackMap } from '../lib/analysis.js'
 import { diff, fd, fdl, pct, plural } from '../lib/dates.js'
+import { Building } from './Proyectos.jsx'
 import { ActLink, ActList, Avatar, Chip, Dot, Empty, Filters, Num, Panel, applyFilters, isFiltered, tone, useFilters, useUI } from '../ui/kit.jsx'
 import { Compliance, Kpis, SCurve, StatusBar } from '../ui/charts.jsx'
 import { Version } from '../ui/Deliver.jsx'
@@ -11,7 +12,7 @@ import { Version } from '../ui/Deliver.jsx'
 const title = ({ late, risk, obs }) => (late ? `${plural(late, 'actividad vencida', 'actividades vencidas')}${risk ? ` y ${risk} en riesgo` : ''}` : risk ? `${plural(risk, 'actividad en riesgo', 'actividades en riesgo')}, ninguna vencida` : obs ? `${plural(obs, 'actividad observada', 'actividades observadas')}` : 'Todo avanza según lo previsto')
 
 export default function Inicio() {
-  const { go, open, toast } = useUI(), u = me(), [f, set] = useFilters()
+  const { go, open, toast, edit } = useUI(), u = me(), [f, set] = useFilters()
   const v = getVersion(), all = useMemo(visible, [v, S.u, S.cur])
   if (u.role === 'res') return <Own all={all} u={u} />
   const L = applyFilters(all, f), k = summary(L), att = attention(L), due = dueWithin(L, 14), slack = slackMap(), crit = L.filter((a) => isCritical(a, slack)).sort((a, b) => (a.en < b.en ? -1 : 1))
@@ -20,10 +21,12 @@ export default function Inicio() {
   const facts = [[k.n, 'actividades', ListChecks, 'accent', 'gantt'], [k.c.done, 'cumplidas', CircleCheck, 'done', 'gantt?done'], [k.c.pend + k.c.nodate, 'pendientes o sin datos', Clock, 'pend', 'gantt?pend,nodate'], [wait.length, 'entregables por revisar', FileText, 'rev', 'entregables?rev'], [crit.length, 'críticas', Flag, 'late', 'gantt?criticas']]
   return (
     <div className="grid gap-4">
-      <Hero p={p} over={p ? p.name : 'Todos los proyectos'} title={title(k.c)}>{!atZero() && <p className="mt-3 flex flex-wrap items-center gap-2 text-white/85">Riesgo del proyecto <span className="chip bg-white! text-ink!"><Dot s={risk.s} className="mr-1.5" />{risk.l}</span></p>}</Hero>
+      <Hero p={p} over={p ? p.name : S.projects.length ? 'Todos los proyectos' : 'Cámara de Comercio de Lima'} title={all.length ? title(k.c) : 'Aún no hay actividades'}>{!atZero() && all.length > 0 && <p className="mt-3 flex flex-wrap items-center gap-2 text-white/85">Riesgo del proyecto <span className="chip bg-white! text-ink!"><Dot s={risk.s} className="mr-1.5" />{risk.l}</span></p>}</Hero>
       <Facts items={facts} />
-      <Filters f={f} set={set} L={all} search={false} />
-      {!L.length && <Panel><Empty>{isFiltered(f) ? 'Ninguna actividad coincide con los filtros.' : 'Este proyecto aún no tiene actividades. Impórtalas desde Excel en Proyectos o créalas en el Cronograma Gantt.'}</Empty></Panel>}
+      {p?.plan && <Panel title="Armado del plan"><Building p={p} /></Panel>}
+      {all.length > 0 && <Filters f={f} set={set} L={all} search={false} />}
+      {!L.length && all.length > 0 && <Panel><Empty>{isFiltered(f) ? 'Ninguna actividad coincide con los filtros.' : 'No hay actividades.'}</Empty></Panel>}
+      {!all.length && p && !p.plan && <Panel title="Este proyecto está vacío"><p>{can('acts') ? 'Elige una plantilla, importa tu Excel o crea las actividades una por una.' : 'Quien coordina el proyecto todavía no agrega actividades.'}</p>{can('acts') && <div className="mt-4 flex flex-wrap gap-2">{can('projects') && <button className="btn btn-main" onClick={() => go(`proyectos?${p.id}`)}>Elegir una plantilla</button>}<button className="btn" onClick={() => edit(null)}>Crear una actividad</button></div>}</Panel>}
       {L.length > 0 && <>
         <div className="grid gap-4 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
           <Panel title="Avance planificado y real" note={dif ? `${plural(Math.abs(dif), 'punto', 'puntos')} por ${dif > 0 ? 'encima' : 'debajo'} de lo previsto` : 'Según lo previsto'}><SCurve data={curve(L, f.area, exact)} event={p?.event} />{!exact && <p className="text-sm text-mute">Con estos filtros solo se conoce el avance real de hoy.</p>}</Panel>
@@ -56,11 +59,12 @@ function Recent({ ids }) {
 }
 /** Portada con los colores de la CCL y la cuenta regresiva al evento. */
 function Hero({ p, over, title, children }) {
-  const { play } = useUI(), zero = atZero()
+  const { play, go } = useUI(), zero = atZero(), none = !S.projects.length, b = planLeft(p), full = S.acts.length > 0
   const left = p?.event ? diff(S.day, p.event) : null, done = p?.event ? Math.max(0, Math.min(100, (100 * diff(p.st, S.day)) / (diff(p.st, p.event) || 1))) : 0
   return (
     <header className="grid items-center gap-x-10 gap-y-6 rounded-xl bg-navy p-5 text-white sm:p-7 lg:grid-cols-[minmax(0,1fr)_300px]">
-      <div><p className="text-white/80">{over}</p><h1 className="mt-1 text-[26px] leading-tight font-bold text-balance sm:text-[34px]">{zero ? 'Todo listo para empezar' : title}</h1>{children}{zero && <><p className="mt-3 max-w-[56ch] text-white/85">El plan ya está cargado y nadie ha empezado. Simula los días y mira cómo se suman avances, entregables y alertas.</p><button className="btn mt-4 border-gold bg-gold text-navy hover:border-gold hover:brightness-105" onClick={play}><Play size={16} aria-hidden /> Simular en vivo</button></>}</div>
+      <div><p className="text-white/80">{over}</p><h1 className="mt-1 text-[26px] leading-tight font-bold text-balance sm:text-[34px]">{none ? 'Empieza tu primer evento' : zero && (b || full) ? 'Todo listo para empezar' : title}</h1>{children}{(none || (zero && (b || full))) && <><p className="mt-3 max-w-[56ch] text-white/85">{none ? 'Todavía no hay nada. Al simular, el equipo crea una feria de ejemplo y va agregando sus actividades, avances y entregables.' : b ? `Al simular, el equipo agrega ${b.got ? 'las actividades que faltan' : `las ${b.n} actividades del plan`} poco a poco y empieza a trabajarlas.` : 'El plan ya está cargado y nadie ha empezado. Simula los días y mira cómo se suman avances, entregables y alertas.'}</p>
+        <div className="mt-4 flex flex-wrap gap-2"><button className="btn border-gold bg-gold text-navy hover:border-gold hover:brightness-105" onClick={play}><Play size={16} aria-hidden /> Simular en vivo</button>{none && can('projects') && <button className="btn border-white/40 bg-transparent text-white hover:border-white hover:bg-white/10" onClick={() => go('proyectos?nuevo')}><Plus size={16} aria-hidden /> Crear mi evento</button>}</div></>}</div>
       {left != null && <div>
         <p className="flex items-baseline gap-2.5">{left > 0 ? <><b className="text-5xl leading-none font-bold text-gold tabular-nums" style={{ fontStretch: '115%' }}><Num value={left} /></b>{left === 1 ? 'día para el evento' : 'días para el evento'}</> : <b className="text-2xl font-bold text-gold">{left ? 'El evento ya empezó' : 'El evento es hoy'}</b>}</p>
         <div className="relative mt-4 h-2 rounded-full bg-white/20"><i className="grow block h-full rounded-full bg-gold" style={{ width: `${done}%` }} /></div>

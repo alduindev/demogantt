@@ -11,10 +11,12 @@ const fresh = (name) => { E.reset(true); return as(name) }
 const make = (f = {}) => { const r = E.saveAct(null, { name: 'Prueba', desc: '', area: 'Marketing', sec: 'Marketing', own: ['Marketing'], sup: 'Jefatura de Marketing', prio: 'media', st: OPEN, en: add(OPEN, 10), req: [], out: [{ id: 1, name: 'Informe', mode: 'dig', fmt: 'PDF' }], conf: false, up: null, ...f }); assert.ok(!r.err, r.err); return E.act(r.id) }
 
 test('empieza en 0 y se llena al simular hasta el final', () => {
-  assert.ok(zero.zero); assert.ok(zero.acts.length === 233 && zero.acts.every((a) => !a.prog && !a.done))
+  assert.ok(zero.zero); assert.equal(zero.cur, null)
+  for (const k of ['projects', 'acts']) assert.equal(zero[k].length, 0, k)
   for (const k of ['dels', 'daily', 'alerts', 'hist', 'exts']) assert.equal(zero[k].length, 0, k)
   E.reset(); as('Administrador'); assert.ok(E.atZero()); assert.equal(E.summary(E.visible()).real, 0)
   for (const k of Object.keys(R.REPORTS)) R.build(k, E.visible())
+  E.advance(1); assert.equal(E.S.projects.length, 1); const few = E.visible().length; assert.ok(few > 0 && few < 30, 'el plan entra poco a poco'); E.advance(30); assert.equal(E.visible().length, 233)
   const seen = []; for (let i = 0; i < 12; i++) { E.advance(30); const k = E.summary(E.visible()); seen.push(k.c.done); if (process.env.VER) console.log(E.S.day, JSON.stringify(k.c), Math.round(k.real), Math.round(k.plan), E.S.alerts.length) }
   assert.ok(seen.every((n, i) => !i || n >= seen[i - 1])); assert.ok(seen[0] < seen[5] && seen[5] < seen[11])
 })
@@ -221,3 +223,29 @@ test('los demás responden a lo que uno ingresa', () => {
   as('Gerencia General'); const e = make2(); E.advance(10); assert.equal(e.st, 'rev', 'lo que espera a la persona conectada se queda esperando')
 })
 const make2 = () => { as('Administrador'); const a = make({ own: ['Turin'], area: 'Operaciones', sec: 'Operaciones', st: E.S.day, en: add(E.S.day, 40) }); const d = (E.submit(a, a.out[0], { kind: 'file', name: 'y.pdf' }), E.lastDel(a, 1)); as('Gerencia General'); return d }
+test('cualquier evento: la plantilla se ajusta a sus fechas y se arma al simular', () => {
+  E.reset(); as('Administrador'); const st = E.S.day
+  assert.ok(E.saveAct(null, { name: 'x' }).err, 'sin proyecto no se crean actividades')
+  assert.ok(E.saveProject(null, { name: 'Mal', desc: '', st, en: add(st, 9), event: add(st, 20), coord: '' }).err)
+  for (const [plan, n] of [['feria', 233], ['congreso', 23], ['corto', 12]]) for (const days of [20, 200, 600]) {
+    const f = { name: `${plan} ${days}`, desc: '', st, en: add(st, days + 10), event: add(st, days), coord: 'Coordinación de ferias', plan }, p = E.project(E.saveProject(null, f).id)
+    assert.equal(E.planLeft(p).n, n); assert.ok(E.isEmpty(p)); E.growNow(p); assert.equal(E.planLeft(p), null)
+    const A = E.S.acts.filter((a) => a.p === p.id); assert.equal(A.length, n)
+    for (const a of A) { assert.ok(a.sup && (plan === 'feria' || a.own.length), a.name); if (a.st) assert.ok(a.st >= p.st && a.en <= p.en && a.st <= a.en && a.bl[0][0] === a.st && a.bl.at(-1)[1] === a.en, a.name); assert.ok(a.req.every((r) => E.act(r).p === p.id) && !E.makesCycle(a.id, a.req)) }
+    assert.ok(A.some((a) => a.req.length))
+  }
+})
+test('con las fechas originales, la plantilla de feria es igual al Gantt', () => {
+  fresh('Administrador'); const L = E.S.acts.filter((a) => a.p === 1), src = E.project(1)
+  const id = E.saveProject(null, { name: 'Copia', desc: '', st: src.st, en: src.en, event: src.event, coord: src.coord, plan: 'feria' }).id; E.growNow(E.project(id))
+  const by = Object.fromEntries(E.S.acts.filter((a) => a.p === id).map((a) => [a.code + a.name, a])); for (const a of L.filter((x) => !E.S.exts.some((e) => e.act === x.id))) assert.deepEqual(by[a.code + a.name].bl, a.bl)
+})
+test('copiar el plan de otro proyecto trae subactividades y dependencias, sin avances', () => {
+  E.reset(); as('Administrador'); const st = E.S.day, one = E.saveProject(null, { name: 'A', desc: '', st, en: add(st, 60), event: '', coord: '' }).id; E.setProject(one)
+  const f = { sup: 'Coordinación de ferias', st, en: add(st, 9) }, a = make(f), b = make({ ...f, req: [a.id] }), c = make({ ...f, up: b.id }); E.saveDaily(a, { prog: 50, done: 'x' })
+  const two = E.saveProject(null, { name: 'B', desc: '', st: add(st, 100), en: add(st, 160), event: '', coord: '', plan: String(one) }).id; E.advance(5)
+  const B = E.S.acts.filter((x) => x.p === two); assert.equal(B.length, 3); assert.equal(B.filter((x) => x.up).length, 1); assert.equal(B.filter((x) => x.req.length).length, 1); assert.ok(B.every((x) => !x.prog)); assert.ok(B.some((x) => x.st === add(st, 100)))
+})
+test('sin ningún proyecto, todos los perfiles y reportes funcionan', () => {
+  for (const n of ['Administrador', 'Gerencia General', 'Coordinación de ferias', 'Directorio', 'Ibarra']) { E.reset(); as(n); for (const k of Object.keys(R.REPORTS)) R.build(k, E.visible()); B.answer('¿Cómo va el proyecto?'); E.advance(3); assert.equal(E.projects().length, 1); assert.equal(E.S.cur, E.projects()[0].id) }
+})

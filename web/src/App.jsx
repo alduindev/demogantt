@@ -80,7 +80,7 @@ export default function App() {
         <div className="min-w-0">
           <div className="sticky top-0 z-10 flex items-center justify-between bg-navy px-4 py-2 text-white lg:hidden"><button className="-ml-2 grid size-10 place-items-center" aria-label="Abrir menú" onClick={() => setMenu(true)}><Menu size={22} /></button><img src={logo} alt="Cámara de Comercio de Lima" width="800" height="182" className="h-7 w-auto" /></div>
           <header className="z-10 flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-line bg-surface px-4 py-2.5 sm:px-6 lg:sticky lg:top-0">
-            {P.length > 1 || can('projects') ? <Pick aria-label="Proyecto" className="max-w-[60vw] font-semibold" value={S.cur || ''} onChange={(e) => setProject(+e.target.value || null)} items={[...P.map((p) => [p.id, p.name]), ...(P.length > 1 ? [['', 'Todos los proyectos']] : [])]} add={can('projects') ? ['Nuevo proyecto', () => ui.go('proyectos?nuevo')] : null} /> : <b className="text-[17px] font-semibold">{P[0]?.name}</b>}
+            {P.length > 1 || can('projects') ? <Pick aria-label="Proyecto" className="max-w-[60vw] font-semibold" value={S.cur || ''} ph={P.length ? undefined : 'Sin proyectos'} onChange={(e) => setProject(+e.target.value || null)} items={[...P.map((p) => [p.id, p.name]), ...(P.length > 1 ? [['', 'Todos los proyectos']] : [])]} add={can('projects') ? ['Nuevo proyecto', () => ui.go('proyectos?nuevo')] : null} /> : <b className="text-[17px] font-semibold">{P[0]?.name || 'Sin proyectos'}</b>}
             <p className="ml-auto text-sm font-medium first-letter:uppercase">{fdl(S.day)}</p>
             <Inbox show={show} setShow={setShow} />
           </header>

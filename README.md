@@ -1,6 +1,6 @@
 # CCL Smart Events
 
-Prototipo funcional para seguir y controlar las actividades de un Gantt, con Tecnosalud 2027 como proyecto principal. Tiene 11 secciones: Inicio, Proyectos, Cronograma Gantt, Mis actividades, Seguimiento diario, Entregables, Calendario, Alertas, Asistente IA, Reportes y Administración.
+Prototipo funcional para seguir y controlar las actividades de un Gantt, de cualquier feria o evento. Empieza vacío: cada evento se crea con su nombre, sus fechas y una plantilla (`web/src/lib/plans.js`), o se importa desde Excel. Tecnosalud 2027 viene como ejemplo avanzado. Tiene 11 secciones: Inicio, Proyectos, Cronograma Gantt, Mis actividades, Seguimiento diario, Entregables, Calendario, Alertas, Asistente IA, Reportes y Administración.
 
 - **En línea:** https://alduindev.github.io/demogantt/
 - **En un solo archivo:** abre `ccl-smart-events.html` con doble clic; funciona sin internet ni instalación.

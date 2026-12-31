@@ -56,7 +56,7 @@ export function Notices({ show, shift, page }) {
     const L = myAlerts().filter((n) => !n.read.includes(u))
     if (show && L.length) push([{ id: 'resumen', s: worst(L), t: L.length === 1 ? 'Tienes 1 alerta sin leer' : `Tienes ${L.length} alertas sin leer`, d: count(L) }])
   }
-  useEffect(() => { setCards([]); remind() }, [u])
+  useEffect(() => { setCards([]); remind() }, [u, S])
   useEffect(() => { if (page === 'alertas') remind() }, [page])
   return (
     <div role="log" aria-label="Avisos recientes" aria-live="polite" className={`pointer-events-none fixed ${page === 'alertas' ? 'top-40' : 'top-16'} right-3 z-[17] grid w-[min(340px,calc(100vw-24px))] gap-2 transition-[right] duration-300 sm:right-5`} style={shift ? { right: shift + 16 } : undefined}>

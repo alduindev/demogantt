@@ -1,7 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { GripHorizontal, Maximize2, Minus, Pause, Play, RotateCcw } from 'lucide-react'
 import { S, advance, atZero, lastDay, me, reset } from '../lib/engine.js'
-import { START } from '../lib/model.js'
 import { diff, fdl, fdy } from '../lib/dates.js'
 import { motionOn, setMotion } from '../lib/motion.js'
 import { Tabs } from './kit.jsx'
@@ -43,13 +42,13 @@ export default function Simulator({ shift, live, setLive, toast, confirm }) {
       {!v.min && <div className="grid w-[272px] gap-3 p-3.5 text-sm">
         <div>
           <p className="font-semibold first-letter:uppercase">{fdl(S.day)}</p>
-          <div className="mt-2 h-1.5 rounded-full bg-line"><i className="grow block h-full rounded-full bg-gold" style={{ width: `${Math.max(0, Math.min(100, (100 * diff(START, S.day)) / (diff(START, end) || 1)))}%` }} /></div>
+          <div className="mt-2 h-1.5 rounded-full bg-line"><i className="grow block h-full rounded-full bg-gold" style={{ width: `${Math.max(0, Math.min(100, (100 * diff(S.d0, S.day)) / (diff(S.d0, end) || 1)))}%` }} /></div>
         </div>
         <button className={`btn ${live ? '' : 'btn-main'}`} disabled={over && !live} onClick={play}><PlayIcon size={16} /> {live ? 'Pausar' : over ? 'Proyecto terminado' : 'Simular en vivo'}</button>
         <div className="grid grid-cols-3 gap-1.5">{[[1, '+1 día'], [7, '+7 días'], [30, '+30 días']].map(([n, l]) => <button key={n} className="btn min-h-9 px-1" disabled={over} onClick={() => advance(Math.min(n, diff(S.day, end)))}>{l}</button>)}</div>
         <div className="flex items-center justify-between gap-2"><span className="text-mute">Velocidad</span><Tabs label="Velocidad" value={v.speed} onChange={(speed) => put({ speed })} items={[['lenta', '½×'], ['normal', '1×'], ['rapida', '3×']]} /></div>
         <label className="flex items-center justify-between gap-2"><span className="text-mute">Animaciones</span><input type="checkbox" role="switch" className="switch" checked={anim} onChange={(e) => { setMotion(e.target.checked); setAnim(e.target.checked) }} /></label>
-        {!atZero() && <button className="link flex items-center gap-1.5 text-accent" onClick={() => confirm('Se borrarán todos tus cambios en este navegador. No se puede deshacer.', 'Empezar en 0', () => { setLive(false); reset(); toast('La demostración empieza en 0.') })}><RotateCcw size={14} aria-hidden /> Empezar en 0</button>}
+        {(!atZero() || S.projects.length > 0) && <button className="link flex items-center gap-1.5 text-accent" onClick={() => confirm('Se borrarán los proyectos, actividades y cambios guardados en este navegador. No se puede deshacer.', 'Empezar en 0', () => { setLive(false); reset(); toast('Listo: no hay proyectos ni actividades.') })}><RotateCcw size={14} aria-hidden /> Empezar en 0</button>}
       </div>}
     </aside>
   )

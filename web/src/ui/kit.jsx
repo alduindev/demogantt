@@ -89,7 +89,7 @@ export function Pop({ trigger, label, className = 'field', disabled, onOpen, chi
   useLayoutEffect(() => {
     if (!on) return
     place()
-    const away = (x) => { if (!e.contains(x.target)) close() }
+    const away = (x) => { if (!box.current?.contains(x.target)) close() }
     addEventListener('scroll', away, true); addEventListener('resize', close)
     return () => { removeEventListener('scroll', away, true); removeEventListener('resize', close) }
   }, [on])
