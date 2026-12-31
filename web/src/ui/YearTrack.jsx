@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 import { FAIRS, T0, T1 } from '../lib/catalog.js'
-import { acts, now, setFair, status, summary } from '../lib/engine.js'
+import { acts, now, status, summary } from '../lib/engine.js'
 import { add, diff, fd, pct, plural } from '../lib/dates.js'
 import { tone } from './kit.jsx'
 
@@ -38,7 +38,7 @@ export default function YearTrack({ fairs }) {
           return (
             <div key={f} className="grid gap-x-6 gap-y-3 lg:grid-cols-[200px_minmax(0,1fr)]">
               <div>
-                <button className="link text-xl font-bold" onClick={() => setFair(f)}>{F.name}</button>
+                <h3 className="text-xl font-bold">{F.name}</h3>
                 <p className="text-sm text-mute">{left == null ? F.when : left > 0 ? `Faltan ${left} días para la feria` : 'La feria ya se realizó'}</p>
                 <p className="mt-1 text-sm">{pct(k.progress)} de avance, {plural(k.c.late, 'retrasada', 'retrasadas')}</p>
               </div>

@@ -20,6 +20,12 @@ test('una pausa no suma avance esperado', () => {
   assert.ok(E.paused(a, pd('2027-05-01')))
   assert.equal(E.expected(a, pd('2027-04-01')), E.expected(a, pd('2027-07-01')))
 })
+test('todos los equipos abren la demostración con trabajo en marcha', () => {
+  const open = (a) => ['pro', 'risk', 'late'].includes(E.status(a))
+  for (const who of ['Ibarra', 'Turin', 'Teresa']) assert.ok(ACTS.some((a) => a.ow.includes(who) && open(a)), who)
+  for (const area of ['Marketing', 'Comercial', 'Operaciones']) assert.ok(ACTS.some((a) => a.area === area && open(a)), area)
+  for (const s of ['apr', 'rev', 'obs']) assert.ok(E.S.docs.some((d) => d.st === s), s)
+})
 test('entregar y aprobar cierra la actividad; gerencia no puede', () => {
   E.login('coo')
   const a = ACTS.find((a) => ['pro', 'risk'].includes(E.status(a)))

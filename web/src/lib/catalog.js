@@ -1,10 +1,9 @@
 import { pd, diff } from './dates.js'
 import D from './data.js'
 
-export const T0 = pd('2026-12-01'), T1 = pd('2027-12-01'), CUT = pd('2027-03-01')
+export const T0 = pd('2026-12-01'), T1 = pd('2027-12-01'), CUT = pd('2027-08-02') // CUT: día en que abre la demostración
 export const FAIRS = {
   tec: { name: 'Tecnosalud', date: pd('2027-11-18'), when: '18 al 20 de noviembre de 2027' },
-  exp: { name: 'Expodrinks', date: null, when: 'Fecha por confirmar' },
 }
 export const AREAS = {
   Planeamiento: ['Planeamiento', 'Funciones Administrativas'],
@@ -94,8 +93,8 @@ export const AGENTS = [
 ]
 const ALL = ['monitor', 'cronograma', 'seguimiento', 'notificaciones', 'pendientes', 'documentos', 'marketing', 'comercial', 'presupuestos', 'indicadores', 'reportes', 'asistente', 'agentes', 'configuracion']
 export const ROLES = {
-  ger: { l: 'Gerencia', home: 'monitor', nav: ALL.filter((k) => !['pendientes', 'documentos', 'configuracion'].includes(k)), d: 'Ve el estado de ambas ferias, los indicadores y los informes. Solo consulta.' },
-  coo: { l: 'Coordinación', home: 'monitor', nav: ALL.filter((k) => k !== 'configuracion'), d: 'Sigue ambas ferias, registra avances y aprueba entregables.' },
+  ger: { l: 'Gerencia', home: 'monitor', nav: ALL.filter((k) => !['pendientes', 'documentos', 'configuracion'].includes(k)), d: 'Ve el estado de la feria, los indicadores y los informes. Solo consulta.' },
+  coo: { l: 'Coordinación', home: 'monitor', nav: ALL.filter((k) => k !== 'configuracion'), d: 'Sigue la feria, registra avances y aprueba entregables.' },
   res: { l: 'Responsable', home: 'pendientes', nav: ['cronograma', 'notificaciones', 'pendientes', 'documentos', 'asistente'], d: 'Ve sus actividades, registra avances y sube entregables.' },
   are: { l: 'Área', home: 'marketing', nav: ['cronograma', 'notificaciones', 'pendientes', 'documentos', 'marketing', 'indicadores', 'reportes', 'asistente'], d: 'Sigue y actualiza las actividades de su área.' },
   adm: { l: 'Administración', home: 'monitor', nav: ALL, d: 'Acceso completo, con usuarios, horarios y auditoría.' },

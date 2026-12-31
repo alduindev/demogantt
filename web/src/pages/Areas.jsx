@@ -25,11 +25,11 @@ export const Marketing = () => <AreaPage title="Marketing" sub="Registro de visi
 
 export const Comercial = () => <AreaPage title="Comercial" sub="Venta de stands, expositores y ruedas de negocios." secs={AREAS.Comercial} Card={({ f, m }) => {
   const el = Math.max(1, diff(pd(S.start), now())), left = Math.max(0, diff(now(), FAIRS[f].date || pd('2027-08-15')))
-  const rate = Math.max(0, (m.ss - (f === 'tec' ? 61 : 38)) / el), proj = Math.min(m.sg, Math.round(m.ss + rate * left))
+  const rate = Math.max(0, (m.ss - 61) / el), proj = Math.min(m.sg, Math.round(m.ss + rate * left))
   return <><Big n={m.ss} l={`stands vendidos de ${m.sg}`} /><Bar value={(100 * m.ss) / m.sg} /><p className="mt-4">{proj >= m.sg ? 'Al ritmo actual se alcanza la meta.' : `Al ritmo actual faltarían ${m.sg - proj} stands para la meta.`}</p></>
 }} />
 
-export const Presupuestos = () => <AreaPage title="Presupuestos" sub="Lo aprobado, comprometido y ejecutado en cada feria." secs={AREAS.Planeamiento} Card={({ m }) => (
+export const Presupuestos = () => <AreaPage title="Presupuestos" sub="Lo aprobado, comprometido y ejecutado en la feria." secs={AREAS.Planeamiento} Card={({ m }) => (
   <><Big n={money(m.bud)} l="aprobados" /><Row label="Comprometido" value={`${money(m.bud * m.com)} (${pct(m.com * 100)})`} /><Bar value={m.com * 100} /><div className="mt-3"><Row label="Ejecutado" value={`${money(m.bud * m.exe)} (${pct(m.exe * 100)})`} /></div><Bar value={m.exe * 100} />
     {m.com > 0.85 && <p className="mt-4">Lo comprometido supera el 85%. Revisa antes de emitir nuevas órdenes.</p>}</>
 )} />

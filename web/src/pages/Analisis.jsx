@@ -28,13 +28,13 @@ export function Reportes() {
   const r = S.reports.find((x) => x.id === id) || S.reports[0]
   const copy = () => navigator.clipboard.writeText(reportText(r)).then(() => toast('Informe copiado.'), () => toast('El navegador no permitió copiar.'))
   return (
-    <Page title="Reportes" sub="Informes diarios, semanales y gerenciales de ambas ferias." actions={<button className="btn btn-main" onClick={() => { newReport(); setId(null); toast('Informe generado.') }}>Generar informe gerencial</button>}>
+    <Page title="Reportes" sub="Informes diarios, semanales y gerenciales de la feria." actions={<button className="btn btn-main" onClick={() => { newReport(); setId(null); toast('Informe generado.') }}>Generar informe gerencial</button>}>
       <div className="grid items-start gap-4 lg:grid-cols-[260px_minmax(0,1fr)]">
         <Panel title="Historial"><ul className="max-h-60 overflow-auto lg:max-h-[65dvh]">{S.reports.map((x) => <li key={x.id}><button aria-pressed={x === r} onClick={() => setId(x.id)} className="w-full rounded-md px-2 py-2 text-left hover:bg-bg aria-pressed:bg-bg aria-pressed:font-semibold">{x.kind}<span className="block text-sm font-normal text-mute">{fdl(pd(x.date))}</span></button></li>)}</ul></Panel>
         <Panel title={`Informe ${r.kind.toLowerCase()}, ${fdl(pd(r.date))}`} action={<div className="flex gap-2"><button className="btn min-h-9" onClick={copy}>Copiar</button><button className="btn min-h-9" disabled={!!r.sent} onClick={() => { sendReport(r); toast('Aviso a Gerencia registrado (simulado).') }}>{r.sent ? 'Aviso registrado' : 'Avisar a Gerencia'}</button></div>}>
           <div className="grid gap-x-10 gap-y-5 md:grid-cols-2">{Object.entries(r.K).map(([f, k]) => <div key={f}><h3 className="mb-1 font-semibold">{FAIRS[f].name}</h3><Row label="Completadas" value={`${k.c.done} de ${k.n}`} /><Row label="Retrasadas" value={k.c.late} /><Row label="En riesgo" value={k.c.risk} /><Row label="Cumplimiento del plan" value={`${k.cum}%`} /><Row label="Stands (ejemplo)" value={`${r.m[f].ss} de ${r.m[f].sg}`} /></div>)}</div>
           <h3 className="mt-6 mb-1 font-semibold">Requerían atención ese día</h3>
-          {r.att.length ? <ul className="divide-y divide-line">{r.att.map(([i, s]) => <li key={i} className="flex items-center justify-between gap-3 py-2.5"><span><button className="link" onClick={() => open(i)}>{ACTS[i].name}</button><span className="block text-sm text-mute">{ACTS[i].own}, {FAIRS[ACTS[i].f].name}</span></span><Chip s={s} /></li>)}</ul> : <Empty>Ninguna actividad.</Empty>}
+          {r.att.length ? <ul className="divide-y divide-line">{r.att.map(([i, s]) => <li key={i} className="flex items-center justify-between gap-3 py-2.5"><span><button className="link" onClick={() => open(i)}>{ACTS[i].name}</button><span className="block text-sm text-mute">{ACTS[i].own}</span></span><Chip s={s} /></li>)}</ul> : <Empty>Ninguna actividad.</Empty>}
         </Panel>
       </div>
     </Page>
@@ -75,7 +75,7 @@ function findings(k, name) {
 export function Agentes() {
   const { toast } = useUI()
   return (
-    <Page title="Agentes" sub="Nueve revisiones automáticas que siguen las ferias. Por ahora son reglas simuladas.">
+    <Page title="Agentes" sub="Nueve revisiones automáticas que siguen la feria. Por ahora son reglas simuladas.">
       <Panel><ul className="divide-y divide-line">{AGENTS.map(([k, n, d, fq]) => {
         const R = findings(k, n)
         return (

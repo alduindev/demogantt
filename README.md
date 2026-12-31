@@ -2,7 +2,7 @@
 
 Demo interactiva de una plataforma de gestión de ferias 2027 (Tecnosalud y Expodrinks). Incluye ingreso por perfiles, dashboard, cronograma Gantt, flujo de entregables con revisión y aprobación, nueve agentes, indicadores, reportes, alertas simuladas por correo y chat, y un simulador de días.
 
-La aplicación está en `web/`, hecha con React, Tailwind CSS y Vite.
+La aplicación está en `web/`, hecha con React, Tailwind CSS y Vite. Sigue solo Tecnosalud: `web/src/lib/data.js` deja fuera las actividades de Expodrinks.
 
 ## Levantar el proyecto
 
@@ -14,7 +14,7 @@ npm install
 npm run dev
 ```
 
-Abre http://localhost:5173. `npm test` ejecuta las pruebas y `npm run build` genera `web/dist`.
+Abre http://localhost:5173. La demostración abre el 2 de agosto de 2027; "Simular en vivo" avanza un día cada 2,5 segundos. `npm test` ejecuta las pruebas y `npm run build` genera `web/dist`.
 
 ```
 web/src/lib/      Catálogos, estado, reglas de seguimiento y simulación

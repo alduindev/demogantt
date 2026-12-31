@@ -1,3 +1,4 @@
 import datos from '../../../data/actividades.json' with { type: 'json' }
 
-export default datos
+// La aplicación sigue solo Tecnosalud; el Gantt también trae Expodrinks ('exp').
+export default { ...datos, acts: datos.acts.filter(([feria]) => feria === 'tec') }

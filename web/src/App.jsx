@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
-import { Activity, BarChart3, Bell, Bot, CalendarRange, ClipboardList, FileText, History, LogOut, Megaphone, Menu, MessageCircle, Settings, Store, Wallet, FileBarChart, X } from 'lucide-react'
-import { ACTS, FAIRS, ROLES, USERS } from './lib/catalog.js'
-import { S, advance, getVersion, login, logout, me, myNotes, now, roleLabel, setFair, subscribe } from './lib/engine.js'
+import { Activity, BarChart3, Bell, Bot, CalendarRange, ClipboardList, FileText, History, LogOut, Megaphone, Menu, MessageCircle, Pause, Play, Settings, Store, Wallet, FileBarChart, X } from 'lucide-react'
+import { ACTS, FAIRS, ROLES, T1, USERS } from './lib/catalog.js'
+import { S, advance, getVersion, login, logout, me, myNotes, now, roleLabel, subscribe } from './lib/engine.js'
 import { fdl } from './lib/dates.js'
 import { UI } from './ui/kit.jsx'
 import Detail from './ui/Detail.jsx'
@@ -29,12 +29,18 @@ export default function App() {
   const [detail, setDetail] = useState(null)
   const [msg, setMsg] = useState('')
   const [menu, setMenu] = useState(false)
+  const [live, setLive] = useState(false)
   const timer = useRef()
   const ui = useMemo(() => ({
     open: setDetail,
     go: (r) => (location.hash = r),
     toast: (t) => { if (!t) return; setMsg(t); clearTimeout(timer.current); timer.current = setTimeout(() => setMsg(''), 4000) },
   }), [])
+  useEffect(() => {
+    if (!live) return
+    const t = setInterval(() => (me() && now() < T1 ? advance(1) : setLive(false)), 2500) // un día cada 2,5 segundos
+    return () => clearInterval(t)
+  }, [live])
   useEffect(() => { setMenu(false); scrollTo(0, 0) }, [hash])
 
   const u = me()
@@ -78,13 +84,10 @@ export default function App() {
         <div className="min-w-0">
           <header className="sticky top-0 z-10 flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-line bg-bg px-4 py-2.5 sm:px-6">
             <button className="-ml-2 grid size-10 place-items-center lg:hidden" aria-label="Abrir menú" onClick={() => setMenu(true)}><Menu size={22} /></button>
-            <div className="flex rounded-lg border border-line bg-surface p-0.5" role="group" aria-label="Feria">
-              {[['all', 'Ambas'], ['tec', FAIRS.tec.name], ['exp', FAIRS.exp.name]].map(([k, l]) => (
-                <button key={k} aria-pressed={S.fair === k} onClick={() => setFair(k)} className="min-h-9 rounded-md px-3 text-sm font-medium aria-pressed:bg-navy aria-pressed:text-white">{l}</button>
-              ))}
-            </div>
+            <p className="text-[17px] font-semibold">{FAIRS.tec.name} 2027</p>
             <div className="flex flex-wrap items-center gap-2 text-sm sm:ml-auto">
               <span><span className="text-mute">Día simulado:</span> <b className="font-semibold">{fdl(now())}</b></span>
+              <button className={`btn min-h-9 ${live ? '' : 'btn-main'}`} onClick={() => setLive(!live)}>{live ? <><Pause size={16} /> Pausar</> : <><Play size={16} /> Simular en vivo</>}</button>
               <button className="btn min-h-9" onClick={() => advance(1)} aria-label="Avanzar 1 día">+1 día</button>
               <button className="btn min-h-9" onClick={() => advance(7)} aria-label="Avanzar 7 días">+7 días</button>
             </div>
@@ -104,8 +107,8 @@ function Login() {
       <section className="flex flex-col justify-between gap-10 bg-navy p-6 text-white sm:p-10 lg:p-14">
         <span className="text-lg font-bold" style={{ fontStretch: '115%' }}>CCL Smart Events</span>
         <div>
-          <h1 className="max-w-[14ch] text-4xl leading-[1.05] font-bold sm:text-6xl" style={{ fontStretch: '118%' }}>Sigue cada feria día a día</h1>
-          <p className="mt-5 max-w-[46ch] text-lg text-white/80">Qué está retrasado, quién lo tiene a cargo y qué falta aprobar en Tecnosalud y Expodrinks 2027.</p>
+          <h1 className="max-w-[14ch] text-4xl leading-[1.05] font-bold sm:text-6xl" style={{ fontStretch: '118%' }}>Sigue Tecnosalud día a día</h1>
+          <p className="mt-5 max-w-[46ch] text-lg text-white/80">Qué está retrasado, quién lo tiene a cargo y qué falta aprobar en la feria de noviembre de 2027.</p>
         </div>
         <p className="text-white/70">{ACTS.length} actividades en seguimiento</p>
       </section>

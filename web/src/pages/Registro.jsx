@@ -2,15 +2,14 @@ import { useState } from 'react'
 import { PEOPLE, SCHED, ACTS } from '../lib/catalog.js'
 import { S, advance, myNotes, now, readAll, readNote, recommendations, reset, setLead, setTime } from '../lib/engine.js'
 import { fd, fdl, pd } from '../lib/dates.js'
-import { Empty, Page, Panel, Row, Tabs, tone } from '../ui/kit.jsx'
+import { EV, Empty, Page, Panel, Row, Tabs, tone } from '../ui/kit.jsx'
 
-const EV = { ok: 'done', obs: 'late', late: 'late', up: 'rev', agent: 'rev', prog: 'pro', mail: 'pro' }
 
 export function Seguimiento() {
   const [n, setN] = useState(7)
   const days = [...S.log].reverse()
   return (
-    <Page title="Historial diario" sub="Qué pasó cada día: entregas, aprobaciones, retrasos y avisos en ambas ferias.">
+    <Page title="Historial diario" sub="Qué pasó cada día: entregas, aprobaciones, retrasos y avisos.">
       <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
         <div className="grid gap-4">
           {days.slice(0, n).map((d) => (

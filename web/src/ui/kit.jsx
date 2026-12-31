@@ -1,7 +1,7 @@
 import { createContext, useContext } from 'react'
-import { STATUS, FAIRS } from '../lib/catalog.js'
-import { status, S, expected } from '../lib/engine.js'
-import { fd, pct } from '../lib/dates.js'
+import { STATUS } from '../lib/catalog.js'
+import { moves, status, S, expected } from '../lib/engine.js'
+import { fd, pct, pd } from '../lib/dates.js'
 
 /** { open(id), toast(texto), go(ruta) } */
 export const UI = createContext(null)
@@ -62,6 +62,20 @@ export function Tabs({ value, onChange, items, label }) {
   )
 }
 
+export const EV = { ok: 'done', obs: 'late', late: 'late', up: 'rev', agent: 'rev', prog: 'pro', mail: 'pro' }
+/** Últimos movimientos registrados en las actividades dadas. */
+export function Moves({ items }) {
+  const { open } = useUI(), L = moves(items)
+  if (!L.length) return <Empty>Todavía no hay movimientos.</Empty>
+  return (
+    <ul className="divide-y divide-line">{L.map((m) => (
+      <li key={m.date + m.type + m.id + m.text}><button onClick={() => open(m.id)} className="flex w-full gap-3 py-2.5 text-left hover:bg-bg">
+        <i className="mt-1.5 size-2.5 shrink-0 rounded-full bg-(--c)" style={tone(EV[m.type])} /><span className="min-w-0 flex-1">{m.text}</span><span className="shrink-0 text-sm text-mute">{fd(pd(m.date))}</span>
+      </button></li>
+    ))}</ul>
+  )
+}
+
 /** Lista de actividades; toda la fila abre el detalle. */
 export function ActList({ items, empty, showDue = true }) {
   const { open } = useUI()
@@ -75,7 +89,7 @@ export function ActList({ items, empty, showDue = true }) {
             <button onClick={() => open(a.id)} className="grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1.5 rounded-md py-3 text-left hover:bg-bg sm:grid-cols-[minmax(0,1fr)_150px_110px] sm:px-2">
               <span className="min-w-0">
                 <span className="line-clamp-2 font-medium">{a.name}</span>
-                <span className="text-sm text-mute">{a.own}, {FAIRS[a.f].name}{showDue && a.en ? `. ${s === 'late' ? 'Venció' : 'Vence'} el ${fd(a.en)}` : ''}</span>
+                <span className="text-sm text-mute">{a.own}{showDue && a.en ? `. ${s === 'late' ? 'Venció' : 'Vence'} el ${fd(a.en)}` : ''}</span>
               </span>
               <span className="col-span-2 row-start-2 flex items-center gap-2 text-sm tabular-nums sm:col-span-1 sm:row-start-auto">
                 <span className="flex-1"><Bar value={S.a[a.id].p} mark={a.st ? expected(a) : null} s={s} /></span>{pct(S.a[a.id].p)}

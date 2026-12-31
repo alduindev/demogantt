@@ -1,8 +1,8 @@
 import { ArrowRight } from 'lucide-react'
 import { ACTS, AREAS, FAIRS } from '../lib/catalog.js'
 import { S, acts, attention, canApprove, decide, docsOf, dueWithin, fairKeys, summary } from '../lib/engine.js'
-import { fdl, pct, pd, plural } from '../lib/dates.js'
-import { ActList, Empty, Panel, tone, useUI } from '../ui/kit.jsx'
+import { pct, plural } from '../lib/dates.js'
+import { ActList, Empty, Moves, Panel, tone, useUI } from '../ui/kit.jsx'
 import YearTrack from '../ui/YearTrack.jsx'
 
 function headline({ late, risk }) {
@@ -23,7 +23,7 @@ export default function Monitor() {
     <div className="grid gap-4">
       <header className="flex flex-wrap items-end justify-between gap-x-10 gap-y-5 pb-1">
         <div>
-          <p className="text-mute">{S.fair === 'all' ? 'Ambas ferias' : FAIRS[S.fair].name}, {fdl(pd(S.day))}</p>
+          <p className="text-mute">{FAIRS.tec.name}, {FAIRS.tec.when}</p>
           <h1 className="max-w-[24ch] text-3xl leading-tight font-bold text-balance sm:text-[40px]" style={{ fontStretch: '112%' }}>{headline(k.c)}</h1>
         </div>
         <ul className="flex flex-wrap gap-x-8 gap-y-3">
@@ -38,13 +38,14 @@ export default function Monitor() {
           <ActList items={att.slice(0, 6)} empty="No hay actividades retrasadas ni en riesgo." />
           {att.length > 6 && <button className="btn mt-3" onClick={() => go(k.c.late ? 'cronograma?late' : 'cronograma?risk')}>Ver en el cronograma <ArrowRight size={16} /></button>}
         </Panel>
+        <Panel title="Últimos movimientos"><Moves items={L} /></Panel>
         <Panel title="Vencen en los próximos 7 días" note={due.length || null}><ActList items={due.slice(0, 6)} empty="Nada vence esta semana." /></Panel></div>
         <div className="grid gap-4"><Panel title="Esperan aprobación" note={waiting.length || null}>
           {waiting.length ? (
             <ul className="divide-y divide-line">{waiting.slice(0, 4).map((d) => (
               <li key={d.id} className="py-3">
                 <button className="link" onClick={() => open(d.act)}>{ACTS[d.act].name}</button>
-                <p className="text-sm text-mute">{d.by}, {FAIRS[ACTS[d.act].f].name}</p>
+                <p className="text-sm text-mute">{d.by}</p>
                 {canApprove() && <div className="mt-2 flex gap-2"><button className="btn btn-main min-h-9" onClick={() => toast(decide(d.id, true))}>Aprobar</button><button className="btn min-h-9" onClick={() => open(d.act)}>Revisar</button></div>}
               </li>
             ))}</ul>
@@ -56,13 +57,13 @@ export default function Monitor() {
   )
 }
 
-/** Cumplimiento a la fecha por área y feria. El color marca solo lo que se aparta del plan. */
+/** Cumplimiento a la fecha por área. El color marca solo lo que se aparta del plan. */
 function AreaTable() {
   const F = fairKeys()
   return (
     <Panel title="Cumplimiento por área">
       <table className="w-full">
-        <thead className="text-left text-sm text-mute"><tr><th className="pb-2 font-normal">Área</th>{F.map((f) => <th key={f} className="pb-2 text-right font-normal">{FAIRS[f].name}</th>)}</tr></thead>
+        <thead className="text-left text-sm text-mute"><tr><th className="pb-2 font-normal">Área</th>{F.map((f) => <th key={f} className="pb-2 text-right font-normal">Real frente al plan</th>)}</tr></thead>
         <tbody>{Object.keys(AREAS).map((n) => (
           <tr key={n} className="border-t border-line"><th className="py-2 text-left font-medium">{n}</th>
             {F.map((f) => {
