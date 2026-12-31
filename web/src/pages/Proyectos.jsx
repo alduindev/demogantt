@@ -57,7 +57,7 @@ function Import({ pid, onClose }) {
     setErr(''); setBook(null)
     if (!file) return
     try {
-      const sheets = readXlsx(new Uint8Array(await file.arrayBuffer())), best = sheets.map((s) => readGantt(s, 2026).items.filter((x) => x.st).length), n = best.indexOf(Math.max(...best))
+      const sheets = readXlsx(new Uint8Array(await file.arrayBuffer())), best = sheets.map((s) => readGantt(s, 2026).items.length), n = best.indexOf(Math.max(...best))
       setBook(sheets); setI(n); setName(sheets[n].name)
     } catch (e) { setErr(e.message.startsWith('El archivo') ? e.message : 'No se pudo leer el archivo. Comprueba que sea un Excel .xlsx.') }
   }

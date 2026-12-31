@@ -51,7 +51,7 @@ export function Tabs({ value, onChange, items, label }) {
     </div>
   )
 }
-export const Field = ({ label, hint, className = '', children }) => <label className={`grid content-start gap-1.5 text-sm font-medium ${className}`}>{label}{children}{hint && <span className="font-normal text-mute">{hint}</span>}</label>
+export const Field = ({ label, hint, className = '', children }) => <label className={`grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-1.5 text-sm font-medium ${className}`}>{label}{children}{hint && <span className="font-normal text-mute">{hint}</span>}</label>
 export const Pick = ({ items, ...p }) => <select {...p} className={`field font-normal ${p.className || ''}`}>{items.map((x) => (Array.isArray(x) ? <option key={x[0]} value={x[0]}>{x[1]}</option> : <option key={x}>{x}</option>))}</select>
 
 /** Ventana modal. side: se abre como panel lateral. */
