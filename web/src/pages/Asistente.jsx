@@ -11,7 +11,7 @@ export default function Asistente() {
   const ask = (t) => { if (!t.trim()) return; say({ q: t.trim(), d: S.day, r: answer(t) }); setQ('') }
   const propose = (x) => { const a = act(x.id); toast(a ? askExtension(a, x.to, x.why, `Asistente, a pedido de ${u.name}`) : 'La actividad ya no existe.') }
   return (
-    <Page title="Asistente IA" sub="Claude, simulado: responde con reglas sobre los datos que tu perfil puede ver. No cambia fechas, no aprueba ni reasigna." actions={L.length > 0 && <button className="btn" onClick={clearChat}>Borrar conversación</button>}>
+    <Page title="Asistente IA" sub="Responde con reglas sobre los datos que tu perfil puede ver. No cambia fechas, no aprueba ni reasigna." actions={L.length > 0 && <button className="btn" onClick={clearChat}>Borrar conversación</button>}>
       <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
         <section className="panel grid gap-6">
           {!L.length && <p className="text-lg">Pregunta por el estado del proyecto, los retrasos o el efecto de mover una fecha.</p>}

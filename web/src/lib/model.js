@@ -85,12 +85,11 @@ export function baseActs() {
   return A
 }
 export function baseUsers(acts) {
-  const mail = (n) => `${nrm(n).replace(/[^a-z0-9]+/g, '.').replace(/\.$/, '')}@ejemplo.com`
   const U = [['Administrador', 'sup'], ['Gerencia General', 'ger'], ['Jefatura de Marketing', 'ger', 'Marketing'], ['Coordinación de ferias', 'coo'], ['Directorio', 'vis']]
   const load = {}
   acts.forEach((a) => a.own.forEach((o) => (load[o] = (load[o] || 0) + 1)))
   Object.keys(load).sort((a, b) => load[b] - load[a]).forEach((n) => U.push([n, 'res']))
-  return U.map(([name, role, area = ''], i) => ({ id: i + 1, name, role, area, mail: mail(name), on: true, pr: 'all' }))
+  return U.map(([name, role, area = ''], i) => ({ id: i + 1, name, role, area, mail: '', on: true, pr: 'all' }))
 }
 export const baseAreas = () => Object.keys(FRONTS).map((name) => ({ name, boss: name === 'Marketing' ? 'Jefatura de Marketing' : 'Gerencia General' }))
 /** Tipos de alerta y el color de cada una. */

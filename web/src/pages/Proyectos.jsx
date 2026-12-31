@@ -29,7 +29,7 @@ export default function Proyectos({ arg }) {
           </Panel>
         )
       })}</div>
-      {!L.length && <Panel><Empty>{S.projects.length ? 'No tienes proyectos asignados.' : 'Todavía no hay proyectos. Crea uno o pulsa “Simular en vivo” para ver un ejemplo.'}</Empty></Panel>}
+      {!L.length && <Panel><Empty>{S.projects.length ? 'No tienes proyectos asignados.' : 'Todavía no hay proyectos. ' + (edit ? 'Crea uno con “Nuevo proyecto” o importa tu Excel.' : 'Aparecerán aquí cuando se creen.')}</Empty></Panel>}
       {form && <Form p={form} onClose={() => { setForm(null); if (location.hash.startsWith('#proyectos?')) go('proyectos') }} />}
       {imp && <Import pid={imp.pid} onClose={() => setImp(null)} />}
     </Page>
@@ -39,7 +39,7 @@ export default function Proyectos({ arg }) {
 export function Building({ p }) {
   const { toast } = useUI(), b = planLeft(p)
   if (!b) return null
-  return <div className="mt-4 rounded-lg bg-accent/10 p-3.5"><p className="mb-2"><b className="font-semibold">{b.got ? `El equipo está armando el plan: ${b.got} de ${b.n} actividades.` : `El plan tiene ${plural(b.n, 'actividad', 'actividades')} por agregar.`}</b> Se suman solas al simular los días.</p><Bar value={(100 * b.got) / b.n} />{can('acts') && <button className="link mt-2.5 text-accent" onClick={() => toast(growNow(p))}>{b.got ? 'Agregar ahora las que faltan' : 'Agregarlas todas ahora'}</button>}</div>
+  return <div className="mt-4 rounded-lg bg-accent/10 p-3.5"><p className="mb-2"><b className="font-semibold">{b.got ? `El equipo está armando el plan: ${b.got} de ${b.n} actividades.` : `El plan tiene ${plural(b.n, 'actividad', 'actividades')} por agregar.`}</b>{b.got ? '' : ' El equipo las registra día a día.'}</p><Bar value={(100 * b.got) / b.n} />{can('acts') && <button className="link mt-2.5 text-accent" onClick={() => toast(growNow(p))}>{b.got ? 'Agregar ahora las que faltan' : 'Agregarlas todas ahora'}</button>}</div>
 }
 function Form({ p, onClose }) {
   const { toast, go } = useUI()
@@ -58,10 +58,10 @@ function Form({ p, onClose }) {
     </> },
     ...(f.plan === undefined ? [] : [{ t: 'El plan', q: '¿Con qué actividades empieza?', d: 'Las fechas se ajustan a las de tu evento y luego puedes cambiar todo.', sum: [['Plantilla', f.plan ? PLANS[f.plan]?.[0] || `Copia de ${project(+f.plan)?.name}` : 'Sin actividades']], body: <>
       <Cards label="Plantilla" value={f.plan} onChange={(plan) => setF({ ...f, plan })} items={[...Object.entries(PLANS).map(([k, [l, d]]) => [k, l, d]), ['', 'Empezar sin actividades', 'Las creas tú o las importas desde Excel.'], ...projects().filter((x) => x.id !== p.id && !isEmpty(x)).map((x) => [String(x.id), `Copiar ${x.name}`, 'Sus mismas actividades, sin los avances.'])]} />
-      {f.plan && <p className="text-sm text-mute">El equipo las irá agregando mientras simulas. También podrás agregarlas todas de una vez.</p>}
+      {f.plan && <p className="text-sm text-mute">El equipo las irá registrando día a día. También podrás agregarlas todas de una vez.</p>}
     </> }]),
   ]
-  const save = () => { const r = saveProject(p.id, f); if (r.err) return r.err; toast(p.id ? 'Cambios guardados.' : f.plan ? 'Proyecto creado. Simula para ver cómo se arma su plan.' : 'Proyecto creado. Agrega actividades o impórtalas desde Excel.'); onClose(); if (!p.id) { setProject(r.id); go(f.plan ? 'inicio' : 'proyectos') } }
+  const save = () => { const r = saveProject(p.id, f); if (r.err) return r.err; toast(p.id ? 'Cambios guardados.' : f.plan ? 'Proyecto creado. El equipo irá registrando su plan.' : 'Proyecto creado. Agrega actividades o impórtalas desde Excel.'); onClose(); if (!p.id) { setProject(r.id); go(f.plan ? 'inicio' : 'proyectos') } }
   return <Steps title={p.id ? 'Editar proyecto' : 'Nuevo proyecto'} onClose={onClose} steps={steps} save={save} saveText={p.id ? 'Guardar cambios' : 'Crear proyecto'} anytime={!!p.id} />
 }
 function Import({ pid, onClose }) {

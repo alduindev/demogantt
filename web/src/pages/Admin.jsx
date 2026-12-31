@@ -1,17 +1,17 @@
 import { useState } from 'react'
 import { Plus } from 'lucide-react'
 import { PERMS, ROLES } from '../lib/model.js'
-import { S, reset, saveArea, saveUser, setPerm, setRules } from '../lib/engine.js'
+import { S, saveArea, saveUser, setPerm, setRules } from '../lib/engine.js'
 import { fdy } from '../lib/dates.js'
 import { writeXlsx } from '../lib/xlsx.js'
 import { Empty, Field, NumIn, Multi, Page, Panel, Pick, Tabs, XLSX, download, useUI } from '../ui/kit.jsx'
 import Steps, { Cards, Toggle } from '../ui/Steps.jsx'
 
-const TABS = [['usuarios', 'Usuarios'], ['permisos', 'Permisos'], ['areas', 'Áreas'], ['reglas', 'Reglas de seguimiento'], ['auditoria', 'Auditoría'], ['demo', 'Demostración']]
+const TABS = [['usuarios', 'Usuarios'], ['permisos', 'Permisos'], ['areas', 'Áreas'], ['reglas', 'Reglas de seguimiento'], ['auditoria', 'Auditoría']]
 const saved = (m) => /guardados/.test(m)
 
 export default function Admin({ arg }) {
-  const [tab, setTab] = useState(TABS.some(([k]) => k === arg) ? arg : 'usuarios'), View = { usuarios: Users, permisos: Perms, areas: Areas, reglas: Rules, auditoria: Audit, demo: Demo }[tab]
+  const [tab, setTab] = useState(TABS.some(([k]) => k === arg) ? arg : 'usuarios'), View = { usuarios: Users, permisos: Perms, areas: Areas, reglas: Rules, auditoria: Audit }[tab]
   return <Page title="Administración" sub="Usuarios, permisos, áreas y reglas de la plataforma."><Tabs label="Secciones" value={tab} onChange={setTab} items={TABS} /><View /></Page>
 }
 function Users() {
@@ -71,7 +71,7 @@ function Rules() {
       <fieldset className="grid gap-2 sm:col-span-2"><legend className="mb-1 text-sm font-medium">Avisos al responsable, en días antes del fin</legend><div className="flex flex-wrap gap-4">{['Primer aviso', 'Segundo aviso', 'Último aviso'].map((l, i) => list('pre', l, i))}</div><p className="text-sm text-mute">También se avisa el día de inicio y, junto con el suplente, el día del vencimiento.</p></fieldset>
       <fieldset className="grid gap-2 sm:col-span-2"><legend className="mb-1 text-sm font-medium">Escalamiento, en días de atraso</legend><div className="flex flex-wrap items-end gap-4">{['Encargado de la feria', 'Gerencia'].map((l, i) => list('esc', l, i))}{num('high', 'Gerencia, si la prioridad es alta')}</div></fieldset>
       {num('idle', 'Días sin avances', 'Después se avisa al responsable; si continúa, al supervisor.')}{num('slack', 'Días de holgura para “Crítica”', 'Con esta holgura o menos, un atraso afecta a otras actividades o al evento.')}
-      <label className="flex items-center gap-2 text-sm font-medium"><input type="checkbox" className="switch" role="switch" checked={f.email} onChange={(e) => setF({ ...f, email: e.target.checked })} />Un correo diario por persona (simulado)</label>
+      <label className="flex items-center gap-2 text-sm font-medium"><input type="checkbox" className="switch" role="switch" checked={f.email} onChange={(e) => setF({ ...f, email: e.target.checked })} />Un correo diario por persona (por ahora, solo vista previa en Alertas)</label>
       <Field label="Hora del correo diario"><input type="time" className="field w-32 font-normal" value={f.morning} onChange={(e) => setF({ ...f, morning: e.target.value })} /></Field>
       <button className="btn btn-main justify-self-start">Guardar reglas</button>
     </form></Panel>
@@ -84,8 +84,4 @@ function Audit() {
       {L.length ? <ul className="divide-y divide-line">{L.slice(0, n).map((x, i) => <li key={i} className="py-2.5">{x.txt}<span className="block text-sm text-mute">{x.user}, {fdy(x.d)}</span></li>)}</ul> : <Empty>Sin acciones registradas.</Empty>}{L.length > n && <button className="btn mt-2" onClick={() => setN(n + 100)}>Ver más</button>}
     </Panel>
   )
-}
-function Demo() {
-  const { confirm, toast } = useUI()
-  return <Panel title="Datos de demostración"><p className="max-w-[70ch]">Todo se guarda solo en este navegador. Al reiniciar se pierde lo que hayas creado, importado o aprobado.</p><div className="mt-4 grid gap-4 sm:grid-cols-2">{[[false, 'Empezar en 0', 'Sin proyectos ni actividades, con la fecha de hoy. Se llena al simular.', 'Listo: no hay proyectos ni actividades.'], [true, 'Cargar ejemplo avanzado', 'Tecnosalud 2027 al 25 de agosto de 2027, con trabajo en cada etapa y para cada perfil.', 'Ejemplo avanzado cargado.']].map(([ahead, l, d, ok]) => <div key={l}><button className="btn" onClick={() => confirm('Se borrarán todos tus cambios en este navegador. No se puede deshacer.', l, () => { reset(ahead); toast(ok) })}>{l}</button><p className="mt-2 text-sm text-mute">{d}</p></div>)}</div></Panel>
 }

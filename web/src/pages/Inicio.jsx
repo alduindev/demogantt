@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { CircleCheck, Clock, FileText, Flag, ListChecks, Play, Plus, TrendingUp } from 'lucide-react'
+import { CircleCheck, Clock, FileText, Flag, ListChecks, Plus, TrendingUp } from 'lucide-react'
 import { DSTATUS } from '../lib/model.js'
 import { S, act, atZero, can, canJudge, getVersion, isMine, leaves, me, pendingExts, planLeft, project, settleExt, status, summary, visible } from '../lib/engine.js'
 import { advice, attention, byArea, byOwner, curve, dueWithin, isCritical, kpis, riskLevel, slackMap } from '../lib/analysis.js'
@@ -30,7 +30,7 @@ export default function Inicio() {
       {L.length > 0 && <>
         <div className="grid gap-4 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
           <Panel title="Avance planificado y real" note={dif ? `${plural(Math.abs(dif), 'punto', 'puntos')} por ${dif > 0 ? 'encima' : 'debajo'} de lo previsto` : 'Según lo previsto'}><SCurve data={curve(L, f.area, exact)} event={p?.event} />{!exact && <p className="text-sm text-mute">Con estos filtros solo se conoce el avance real de hoy.</p>}</Panel>
-          <Panel title="Qué recomienda el asistente" note="Claude, simulado">{tips.length ? <ul className="divide-y divide-line">{tips.slice(0, 5).map((r) => <li key={r.t} className="py-2.5">{r.ids.length === 1 ? <button className="link font-normal" onClick={() => open(r.ids[0])}>{r.t}</button> : r.t}</li>)}</ul> : <Empty>No hay desviaciones que corregir.</Empty>}<button className="btn mt-2" onClick={() => go('asistente')}>Preguntar al asistente</button></Panel>
+          <Panel title="Qué recomienda el asistente">{tips.length ? <ul className="divide-y divide-line">{tips.slice(0, 5).map((r) => <li key={r.t} className="py-2.5">{r.ids.length === 1 ? <button className="link font-normal" onClick={() => open(r.ids[0])}>{r.t}</button> : r.t}</li>)}</ul> : <Empty>No hay desviaciones que corregir.</Empty>}<button className="btn mt-2" onClick={() => go('asistente')}>Preguntar al asistente</button></Panel>
         </div>
         <Recent ids={ids} />
         <Panel title="Indicadores del plan" note={`${kpis(L).filter((x) => x.ok).length} de 6 en meta`}><Kpis wide rows={kpis(L)} /></Panel>
@@ -52,19 +52,19 @@ export default function Inicio() {
     </div>
   )
 }
-/** Lo que acaba de pasar: crece mientras avanza la simulación. */
+/** Lo que acaba de pasar: lo más reciente primero. */
 function Recent({ ids }) {
   const L = S.hist.filter((h) => ids.has(h.act)).slice(0, 5)
-  return <Panel title="Lo último que pasó" note={L.length ? fdl(S.day) : null}>{L.length ? <ul className="divide-y divide-line">{L.map((h) => <li key={h.id} className="flex items-center gap-3 py-2.5"><Avatar name={h.user} /><span className="min-w-0 flex-1"><span className="block">{h.txt}</span><span className="block text-sm text-mute"><ActLink id={h.act} />. {h.user}, {fd(h.d)}</span></span></li>)}</ul> : <Empty>Aún no hay movimientos. Aparecerán aquí al simular los días.</Empty>}</Panel>
+  return <Panel title="Lo último que pasó" note={L.length ? fdl(S.day) : null}>{L.length ? <ul className="divide-y divide-line">{L.map((h) => <li key={h.id} className="flex items-center gap-3 py-2.5"><Avatar name={h.user} /><span className="min-w-0 flex-1"><span className="block">{h.txt}</span><span className="block text-sm text-mute"><ActLink id={h.act} />. {h.user}, {fd(h.d)}</span></span></li>)}</ul> : <Empty>Aún no hay movimientos. Aparecerán aquí cuando el equipo registre su trabajo.</Empty>}</Panel>
 }
 /** Portada con los colores de la CCL y la cuenta regresiva al evento. */
 function Hero({ p, over, title, children }) {
-  const { play, go } = useUI(), zero = atZero(), none = !S.projects.length, b = planLeft(p), full = S.acts.length > 0
+  const { go } = useUI(), zero = atZero(), none = !S.projects.length, b = planLeft(p), full = S.acts.length > 0
   const left = p?.event ? diff(S.day, p.event) : null, done = p?.event ? Math.max(0, Math.min(100, (100 * diff(p.st, S.day)) / (diff(p.st, p.event) || 1))) : 0
   return (
     <header className="grid items-center gap-x-10 gap-y-6 rounded-xl bg-navy p-5 text-white sm:p-7 lg:grid-cols-[minmax(0,1fr)_300px]">
-      <div><p className="text-white/80">{over}</p><h1 className="mt-1 text-[26px] leading-tight font-bold text-balance sm:text-[34px]">{none ? 'Empieza tu primer evento' : zero && (b || full) ? 'Todo listo para empezar' : title}</h1>{children}{(none || (zero && (b || full))) && <><p className="mt-3 max-w-[56ch] text-white/85">{none ? 'Todavía no hay nada. Al simular, el equipo crea una feria de ejemplo y va agregando sus actividades, avances y entregables.' : b ? `Al simular, el equipo agrega ${b.got ? 'las actividades que faltan' : `las ${b.n} actividades del plan`} poco a poco y empieza a trabajarlas.` : 'El plan ya está cargado y nadie ha empezado. Simula los días y mira cómo se suman avances, entregables y alertas.'}</p>
-        <div className="mt-4 flex flex-wrap gap-2"><button className="btn border-gold bg-gold text-navy hover:border-gold hover:brightness-105" onClick={play}><Play size={16} aria-hidden /> Simular en vivo</button>{none && can('projects') && <button className="btn border-white/40 bg-transparent text-white hover:border-white hover:bg-white/10" onClick={() => go('proyectos?nuevo')}><Plus size={16} aria-hidden /> Crear mi evento</button>}</div></>}</div>
+      <div><p className="text-white/80">{over}</p><h1 className="mt-1 text-[26px] leading-tight font-bold text-balance sm:text-[34px]">{none ? (can('projects') ? 'Empieza tu primer evento' : 'Aún no hay eventos') : zero && (b || full) ? 'Todo listo para empezar' : title}</h1>{children}{(none || (zero && (b || full))) && <><p className="mt-3 max-w-[56ch] text-white/85">{none ? (can('projects') ? 'Ponle nombre y fechas, y elige un plan de actividades. El equipo lo irá completando.' : 'Cuando se cree un evento, verás aquí su avance, sus entregables y sus alertas.') : b ? `El equipo irá registrando ${b.got ? 'las actividades que faltan' : `las ${b.n} actividades del plan`} día a día.` : 'El plan ya está cargado. Aquí verás los avances, los entregables y las alertas del equipo.'}</p>
+        {none && can('projects') && <button className="btn mt-4 border-gold bg-gold text-navy hover:border-gold hover:brightness-105" onClick={() => go('proyectos?nuevo')}><Plus size={16} aria-hidden /> Crear mi evento</button>}</>}</div>
       {left != null && <div>
         <p className="flex items-baseline gap-2.5">{left > 0 ? <><b className="text-5xl leading-none font-bold text-gold tabular-nums" style={{ fontStretch: '115%' }}><Num value={left} /></b>{left === 1 ? 'día para el evento' : 'días para el evento'}</> : <b className="text-2xl font-bold text-gold">{left ? 'El evento ya empezó' : 'El evento es hoy'}</b>}</p>
         <div className="relative mt-4 h-2 rounded-full bg-white/20"><i className="grow block h-full rounded-full bg-gold" style={{ width: `${done}%` }} /></div>

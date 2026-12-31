@@ -420,7 +420,7 @@ export function growNow(p) {
 }
 /** Si alguien simula sin haber creado nada, el equipo abre un evento de ejemplo. */
 function example() {
-  const coord = S.users.find((u) => u.on && u.role === 'coo')?.name || '', p = { id: ++S.n, name: 'Feria de ejemplo', desc: 'Evento de demostración. Puedes cambiarle el nombre y las fechas.', st: S.day, en: add(S.day, 365), event: add(S.day, 352), coord, off: false }
+  const coord = S.users.find((u) => u.on && u.role === 'coo')?.name || '', p = { id: ++S.n, name: `Feria CCL ${add(S.day, 352).slice(0, 4)}`, desc: 'Feria organizada por la Cámara de Comercio de Lima.', st: S.day, en: add(S.day, 365), event: add(S.day, 352), coord, off: false }
   S.projects.push(p); setPlan(p, 'feria'); S.cur = p.id
   audit(`Creó el proyecto “${p.name}”`, coord || 'Sistema')
 }
@@ -490,9 +490,9 @@ function init(ahead) {
   snapshot()
   S.alerts.forEach((n) => { if (diff(n.d, S.day) > 3) n.read = S.users.map((u) => u.id) })
 }
-export const reset = (ahead = false) => { const u = S.u; init(ahead); S.u = u; audit('Reinició la demostración'); commit() }
+export const reset = (ahead = false) => { const u = S.u; init(ahead); S.u = u; audit('Reinició los datos'); commit() }
 export function start() {
-  try { const s = JSON.parse(localStorage.getItem(KEY)); if (s?.v === 14) S = s } catch { /* datos ilegibles: se empieza de nuevo */ }
+  try { const s = JSON.parse(localStorage.getItem(KEY)); if (s?.v === 14) { S = s; S.users.forEach((u) => { if (/@ejemplo\.com$/.test(u.mail)) u.mail = '' }) } } catch { /* datos ilegibles: se empieza de nuevo */ }
   touch()
   if (!S) init()
 }

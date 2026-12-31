@@ -45,7 +45,7 @@ function Email({ onClose }) {
   const to = S.users.find((x) => x.name === name), lead = to.role !== 'res', [kind, setKind] = useState('day'), week = kind === 'week' && lead
   const mine = S.acts.filter((a) => canSee(a, to) && (S.cur ? a.p === S.cur : !project(a.p).off)), L = S.alerts.filter((n) => n.d === S.day && n.to.includes(name) && mine.some((a) => a.id === n.act)).sort((a, b) => b.level - a.level)
   return (
-    <View title="Correo simulado" onClose={onClose}>
+    <View title="Vista previa del correo" onClose={onClose}>
       <div className="grid gap-4"><p className="text-sm text-mute">Así se vería a las {S.rules.morning}. En esta etapa no se envía ningún correo.</p>
         <div className="flex flex-wrap items-center gap-2">{u.role === 'sup' && <Pick aria-label="Destinatario" value={name} onChange={(e) => setName(e.target.value)} items={all.map((x) => x.name)} />}{lead && <Tabs label="Tipo de correo" value={kind} onChange={setKind} items={[['day', 'Diario'], ['week', 'Resumen de los lunes']]} />}</div>
         <dl className="grid grid-cols-[70px_minmax(0,1fr)] gap-x-3 gap-y-1 border-b border-line pb-3 text-sm"><dt className="text-mute">Para</dt><dd className="break-words">{name}{to.mail ? ` <${to.mail}>` : ''}</dd><dt className="text-mute">Asunto</dt><dd className="font-semibold">{week ? `Resumen ejecutivo, ${fdy(S.day)}` : `Tus alertas del ${fdl(S.day)}`}</dd></dl>

@@ -31,11 +31,11 @@ export function answer(q) {
   if (/ocurr|pasa(ria)? si|si .*(retras|atras|demor)/.test(s)) {
     const n = +(s.match(/(\d+)\s*dia/)?.[1] || NUM[s.match(/(\w+)\s+dias?/)?.[1]] || 3)
     const cand = F.filter((a) => !a.done && a.en), a = mentioned(q, cand) || cand.map((x) => [x, impact(x, n).list.length]).sort((x, y) => y[1] - x[1])[0]?.[0]
-    if (!a) return { p: 'No hay actividades abiertas con fecha para simular un retraso.' }
+    if (!a) return { p: 'No hay actividades abiertas con fecha para calcular un retraso.' }
     const { list: hit, crosses } = impact(a, n), list = hit.filter((x) => canSee(x.a)), named = mentioned(q, cand)
     return {
       p: `${named ? '' : 'Tomo como ejemplo la actividad abierta con más dependencias. '}Si “${a.name}” se retrasa ${plural(n, 'día', 'días')}, ${list.length ? `se mueven ${plural(list.length, 'actividad dependiente', 'actividades dependientes')}` : 'no se mueve ninguna otra actividad'}${crosses.length ? ` y ${plural(crosses.length, 'actividad cruzaría', 'actividades cruzarían')} la fecha del evento` : ', sin cruzar la fecha del evento'}.`,
-      items: [line(a), ...list.slice(0, 8).map((x) => ({ id: x.a.id, t: x.a.name, s: `Se mueve ${plural(x.d, 'día', 'días')}: terminaría el ${fd(x.en)}.` }))], tip: named ? '' : 'Escribe el nombre de una actividad y los días para simular otro caso.',
+      items: [line(a), ...list.slice(0, 8).map((x) => ({ id: x.a.id, t: x.a.name, s: `Se mueve ${plural(x.d, 'día', 'días')}: terminaría el ${fd(x.en)}.` }))], tip: named ? '' : 'Escribe el nombre de una actividad y los días para calcular otro caso.',
     }
   }
   if (/ajust|reprogram/.test(s)) {

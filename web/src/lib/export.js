@@ -32,7 +32,7 @@ export function build(kind, L) {
     const m = slackMap()
     add2('Indicadores del plan', ['Indicador', 'Valor', 'Meta', 'Cumple la meta', 'Detalle'], kpis(L).map((x) => [x.l, x.show, x.goal, x.ok == null ? 'Sin datos aún' : x.ok ? 'Sí' : 'No', x.how]))
     add2('Situación', ['Indicador', 'Valor'], [['Actividades', k.n], ['Avance real', pct(k.real)], ['Avance planificado', pct(k.plan)], ['Cumplidas', k.c.done], ['Vencidas', k.c.late], ['En riesgo', k.c.risk], ['Observadas', k.c.obs], ['En revisión', k.c.rev], ['Pendientes', k.c.pend], ['Sin datos', k.c.nodate], ['Nivel de riesgo', riskLevel(L).l]])
-    add2('Recomendaciones del asistente (simulado)', ['Prioridad', 'Acción'], advice(L).map((r, i) => [i + 1, r.t]))
+    add2('Recomendaciones del asistente', ['Prioridad', 'Acción'], advice(L).map((r, i) => [i + 1, r.t]))
     add2('Atender primero', ACT, attention(L).slice(0, 15).map(actRow))
     add2('Cumplimiento por área', ['Área', ...GROUP], byArea(L).map(groupRow))
     add2('Entregables por aprobar', ['Actividad', 'Entregable', 'Responsable', 'Presentado'], pendingOuts(L).filter((x) => x.d?.st === 'rev').map(({ a, d }) => [a.name, d.name, d.by, d.d]))

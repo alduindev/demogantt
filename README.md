@@ -17,7 +17,7 @@ npm run dev
 
 Abre http://localhost:5173. `npm test` ejecuta las pruebas, `npm run build` genera `web/dist` y `npm run build:html` vuelve a crear `ccl-smart-events.html`.
 
-La demostración empieza en 0 el 1 de diciembre de 2026: el plan está cargado y nada se ha hecho. El simulador es una ventana flotante que se mueve y se minimiza; "Simular en vivo" avanza un día por segundo. En Administración, Demostración, se vuelve a 0 o se carga un ejemplo avanzado, al 25 de agosto de 2027.
+El sistema empieza vacío, con la fecha de hoy. Todo lo de la demostración está solo en el simulador, una ventana flotante aparte: "Simular en vivo" avanza un día por segundo (si no hay eventos, el equipo crea una feria), "Empezar en 0" borra todo y "Cargar ejemplo avanzado" abre Tecnosalud 2027 al 25 de agosto de 2027. La plataforma no menciona la simulación.
 
 ## Reglas del plan de trabajo
 

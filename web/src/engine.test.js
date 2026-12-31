@@ -249,3 +249,8 @@ test('copiar el plan de otro proyecto trae subactividades y dependencias, sin av
 test('sin ningún proyecto, todos los perfiles y reportes funcionan', () => {
   for (const n of ['Administrador', 'Gerencia General', 'Coordinación de ferias', 'Directorio', 'Ibarra']) { E.reset(); as(n); for (const k of Object.keys(R.REPORTS)) R.build(k, E.visible()); B.answer('¿Cómo va el proyecto?'); E.advance(3); assert.equal(E.projects().length, 1); assert.equal(E.S.cur, E.projects()[0].id) }
 })
+test('la plataforma no habla de simulación: eso va solo en la ventana flotante', async () => {
+  const { readdirSync, readFileSync } = await import('node:fs'), dir = new URL('.', import.meta.url)
+  for (const f of readdirSync(dir, { recursive: true }).map((x) => String(x).replaceAll('\\', '/')).filter((x) => /\.jsx?$/.test(x) && !/Simulator|slots|test/.test(x)))
+    readFileSync(new URL(f, dir), 'utf8').split('\n').forEach((l, i) => { const t = l.replace(/\/\*.*?\*\/|\/\*.*|(^|\s)\/\/.*|^\s*\*.*|^import .*|<Simulator.*?\/>/g, ''); assert.ok(!/simul|archivo de ejemplo|demostraci(ó|o)n(?!, sin valor)/i.test(t) || /name: 'Demostración'/.test(t), `${f}:${i + 1} ${t.trim().slice(0, 120)}`) })
+})

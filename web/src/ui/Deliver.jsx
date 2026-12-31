@@ -4,6 +4,7 @@ import { DSTATUS, DTONE, MODES } from '../lib/model.js'
 import { S, act, canJudge, canReceive, canReg, comment, delsOf, judge, lastDel, outOk, receive, sampleName, submit } from '../lib/engine.js'
 import { fd, fdy } from '../lib/dates.js'
 import { isDemo, sizeOf, uploads } from '../lib/sample.js'
+import { addSlot } from '../lib/slots.js'
 import { Bar, Chip, Field, download, fileInfo, useUI } from './kit.jsx'
 import File, { FileBadge } from './File.jsx'
 
@@ -19,6 +20,8 @@ export function Submit({ a, o }) {
     const t = setTimeout(() => { if (up.p >= 100) { setUp(null); toast(submit(a, o, up.f)) } else setUp({ ...up, p: Math.min(100, up.p + 6 + Math.random() * 16) }) }, up.p >= 100 ? 350 : 110)
     return () => clearTimeout(t)
   }, [up])
+  const waits = !phys && !up && canReg(a) && !outOk(a, o) && last?.st !== 'rev'
+  useEffect(() => { if (waits) return addSlot({ name: o.name, run: () => setUp({ p: 0, f: { kind: 'file', demo: true, name: sampleName(a, o), size: 180000 + ((a.id * 7919) % 2400000) } }) }) }, [waits, a.id, o.id, last?.id])
   if (!canReg(a) || outOk(a, o)) return null
   if (last?.st === 'rev') return <p className="text-sm text-mute">La versión {last.v} espera revisión.</p>
   const send = (f) => toast(submit(a, o, f)), start = (f) => setUp({ f, p: 0 }), take = async (x) => { if (x) start({ kind: 'file', ...(await fileInfo(x)), file: x }) }
@@ -27,7 +30,7 @@ export function Submit({ a, o }) {
     <div className="grid gap-2">
       {!phys && <div className={`flex flex-wrap items-center gap-2 rounded-lg border-2 border-dashed p-3 transition-colors ${over ? 'border-accent bg-accent/10' : 'border-line'}`} onDragOver={(e) => { e.preventDefault(); setOver(true) }} onDragLeave={() => setOver(false)} onDrop={(e) => { e.preventDefault(); setOver(false); take(e.dataTransfer.files[0]) }}>
         <label className="btn btn-main cursor-pointer focus-within:outline-2"><Upload size={16} /> {last ? 'Subir nueva versión' : 'Subir archivo'}<input type="file" className="sr-only" onChange={(e) => { const x = e.target.files[0]; e.target.value = ''; take(x) }} /></label>
-        <button className="btn" onClick={() => start({ kind: 'file', demo: true, name: sampleName(a, o), size: 180000 + ((a.id * 7919) % 2400000) })}>Usar archivo de ejemplo</button><span className="text-sm text-mute max-sm:hidden">o arrastra uno aquí</span>
+        <span className="text-sm text-mute max-sm:hidden">o arrastra uno aquí</span>
       </div>}
       {!phys && <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); send({ kind: 'link', name: url, url }); setUrl('') }}><input type="url" className="field min-w-0 flex-1" placeholder="O pega un enlace: https://" aria-label="Enlace del entregable" value={url} onChange={(e) => setUrl(e.target.value)} /><button className="btn" disabled={!url}>Agregar enlace</button></form>}
       {phys && <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); send({ kind: 'phys', name }); setName('') }}><input className="field min-w-0 flex-1" placeholder="Qué entregas: 500 brochures impresos" aria-label="Material entregado" value={name} onChange={(e) => setName(e.target.value)} /><button className="btn btn-main" disabled={!name.trim()}>Registrar entrega</button></form>}

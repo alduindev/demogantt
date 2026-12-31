@@ -38,7 +38,6 @@ export default function App() {
     go: (r) => (location.hash = r),
     edit: (id, preset) => setForm({ id, preset }),
     confirm: (text, action, fn) => setAsk({ text, action, fn }),
-    play: () => setLive(true),
     toast: (t) => { if (!t) return; setMsg(t); clearTimeout(timer.current); timer.current = setTimeout(() => setMsg(''), 4500) },
   }), [])
   const u = me(), [page, arg] = hash.split('?')
@@ -124,7 +123,7 @@ function Login() {
       </section>
       <section className="flex flex-col justify-center p-6 sm:p-10 lg:px-14 lg:py-6">
         <h2 className="text-2xl font-bold">Elige un perfil</h2>
-        <p className="mt-1 mb-4 text-mute">Versión de demostración: no pide contraseña.</p>
+        <p className="mt-1 mb-4 text-mute">Entra con el tuyo para continuar. No necesitas contraseña.</p>
         <ul className="grid max-w-[640px] gap-1.5">
           {main.map((u, i) => (
             <li key={u.id} className="enter" style={{ '--d': `${i * 50}ms` }}><button onClick={() => login(u.id)} className="grid w-full grid-cols-[40px_1fr] items-center gap-4 rounded-lg border border-line bg-surface px-4 py-2 text-left transition hover:border-accent active:scale-99">
