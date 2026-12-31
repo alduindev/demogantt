@@ -17,7 +17,7 @@ npm run dev
 
 Abre http://localhost:5173. `npm test` ejecuta las pruebas, `npm run build` genera `web/dist` y `npm run build:html` vuelve a crear `ccl-smart-events.html`.
 
-La demostración abre el 25 de agosto de 2027. "Simular en vivo" avanza un día cada 2,5 segundos; Administración, Demostración, la devuelve al inicio.
+La demostración empieza en 0 el 1 de diciembre de 2026: el plan está cargado y nada se ha hecho. "Simular en vivo" avanza un día por segundo. En Administración, Demostración, se vuelve a 0 o se carga un ejemplo avanzado, al 25 de agosto de 2027.
 
 ## Reglas del plan de trabajo
 

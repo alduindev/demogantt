@@ -5,10 +5,19 @@ globalThis.localStorage = { getItem: (k) => mem[k] ?? null, setItem: (k, v) => {
 const E = await import('./lib/engine.js'), A = await import('./lib/analysis.js'), B = await import('./lib/assistant.js'), X = await import('./lib/xlsx.js'), R = await import('./lib/export.js')
 const { STATUS, OPEN } = await import('./lib/model.js'), { add } = await import('./lib/dates.js')
 E.start()
+const zero = E.S
 const as = (name) => { const u = E.S.users.find((x) => x.name === name); E.login(u.id); return u }
-const fresh = (name) => { E.reset(); return as(name) }
+const fresh = (name) => { E.reset(true); return as(name) }
 const make = (f = {}) => { const r = E.saveAct(null, { name: 'Prueba', desc: '', area: 'Marketing', sec: 'Marketing', own: ['Marketing'], sup: 'Jefatura de Marketing', prio: 'media', st: OPEN, en: add(OPEN, 10), req: [], out: [{ id: 1, name: 'Informe', mode: 'dig', fmt: 'PDF' }], conf: false, up: null, ...f }); assert.ok(!r.err, r.err); return E.act(r.id) }
 
+test('empieza en 0 y se llena al simular hasta el final', () => {
+  assert.ok(zero.zero); assert.ok(zero.acts.length === 233 && zero.acts.every((a) => !a.prog && !a.done))
+  for (const k of ['dels', 'daily', 'alerts', 'hist', 'exts']) assert.equal(zero[k].length, 0, k)
+  E.reset(); as('Administrador'); assert.ok(E.atZero()); assert.equal(E.summary(E.visible()).real, 0)
+  for (const k of Object.keys(R.REPORTS)) R.build(k, E.visible())
+  const seen = []; for (let i = 0; i < 12; i++) { E.advance(30); const k = E.summary(E.visible()); seen.push(k.c.done); if (process.env.VER) console.log(E.S.day, JSON.stringify(k.c), Math.round(k.real), Math.round(k.plan), E.S.alerts.length) }
+  assert.ok(seen.every((n, i) => !i || n >= seen[i - 1])); assert.ok(seen[0] < seen[5] && seen[5] < seen[11])
+})
 test('abre con las 233 actividades del Gantt y trabajo en curso', () => {
   fresh('Administrador')
   const k = E.summary(E.visible())

@@ -113,7 +113,7 @@ export function kpis(L) {
     row('time', 'Cumplimiento a tiempo', part(good.length, due.length), pc, '85% o más', (v) => v >= 85, `${good.length} de ${due.length} con plazo vencido`),
     row('late', 'Actividades vencidas', late.length, String, '0 de prioridad alta', () => !high, `${high} de prioridad alta`),
     row('lag', 'Días de atraso promedio', lags.length ? lags.reduce((n, x) => n + x, 0) / lags.length : F.length ? 0 : null, (v) => dec(v, 1), '3 o menos', (v) => v <= 3, `${plural(lags.length, 'actividad atrasada', 'actividades atrasadas')}, abiertas o ya cumplidas`),
-    row('pace', 'Avance real frente a esperado', k.plan ? k.real / k.plan : null, (v) => dec(v, 2), '0.95 o más', (v) => v >= 0.95, `${Math.round(k.real)}% real, ${Math.round(k.plan)}% esperado`),
+    row('pace', 'Avance real frente a esperado', k.plan >= 1 ? k.real / k.plan : null, (v) => dec(v, 2), '0.95 o más', (v) => v >= 0.95, `${Math.round(k.real)}% real, ${Math.round(k.plan)}% esperado`),
     row('proof', 'Evidencia completa', part(proof.length, ended.length), pc, '100%', (v) => v >= 100, `${proof.length} de ${ended.length} terminadas`),
     row('data', 'Calidad de datos', part(full.length, F.length), pc, '95% o más', (v) => v >= 95, `${full.length} de ${F.length} con fecha, responsable y entregable`),
   ]

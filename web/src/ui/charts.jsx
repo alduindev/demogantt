@@ -27,6 +27,7 @@ export function SCurve({ data, event }) {
   const line = (k) => data.filter((p) => p[k] != null).map((p, j) => `${j ? 'L' : 'M'}${x(p.d).toFixed(1)} ${y(p[k]).toFixed(1)}`).join('')
   const months = data.filter((p, j) => !j || p.d.slice(0, 7) !== data[j - 1].d.slice(0, 7)), step = Math.ceil(months.length / (small ? 5 : 8))
   const cur = data[i ?? data.findIndex((p) => p.d === S.day)] || data.at(-1), inside = S.day >= from && S.day <= data.at(-1).d
+  const R = data.filter((p) => p.real != null)
   const move = (e) => { const r = e.currentTarget.getBoundingClientRect(), px = ((e.clientX - r.left) / r.width) * W; let b = 0; data.forEach((p, j) => { if (Math.abs(x(p.d) - px) < Math.abs(x(data[b].d) - px)) b = j }); setI(b) }
   return (
     <figure>
@@ -37,7 +38,7 @@ export function SCurve({ data, event }) {
         {event && event <= data.at(-1).d && <g><line x1={x(event)} x2={x(event)} y1={T} y2={H - B} stroke="var(--color-mute)" strokeDasharray="4 4" /><text x={x(event) - 5} y={T + 8} textAnchor="end" fontSize="12" fill="var(--color-mute)">Evento</text></g>}
         {inside && <g><line x1={x(S.day)} x2={x(S.day)} y1={T} y2={H - B} stroke="var(--color-ink)" /><text x={x(S.day) + 5} y={H - B - 6} fontSize="12" fontWeight="600" fill="var(--color-ink)">Hoy</text></g>}
         <path d={line('plan')} fill="none" stroke="var(--color-mute)" strokeWidth="2" strokeDasharray="6 4" />
-        <path d={`${line('real')}L${x(data.findLast((p) => p.real != null).d)} ${y(0)}L${x(data.find((p) => p.real != null).d)} ${y(0)}Z`} fill="var(--color-accent)" opacity=".1" />
+        {R.length > 1 && <path d={`${line('real')}L${x(R.at(-1).d)} ${y(0)}L${x(R[0].d)} ${y(0)}Z`} fill="var(--color-accent)" opacity=".1" />}
         <path d={line('real')} pathLength="1" className="draw" fill="none" stroke="var(--color-accent)" strokeWidth="3" strokeLinejoin="round" />
         <circle cx={x(cur.d)} cy={y(cur.plan)} r="4" fill="var(--color-mute)" />{cur.real != null && <circle cx={x(cur.d)} cy={y(cur.real)} r="5" fill="var(--color-accent)" />}
       </svg>

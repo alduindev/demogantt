@@ -3,7 +3,7 @@ import { add, diff, dow, fd, fitBlocks, pct, plural, valid } from './dates.js'
 import { DSTATUS, EXT, OPEN, PRIO, PROJECT, START, STATUS, areaOf, baseActs, baseAreas, basePerms, baseRules, baseUsers, nrm, people, suggestConf, suggestReq } from './model.js'
 import { step } from './sim.js'
 
-const KEY = 'ccl-se-v12'
+const KEY = 'ccl-se-v13'
 export let S = null
 export let storageFull = false
 let version = 0, dirty = true, IX = null
@@ -103,7 +103,7 @@ export function summary(L) {
 
 /* ---------- registro ---------- */
 export const audit = (txt, user = me()?.name || 'Sistema') => { S.audit.unshift({ d: S.day, user, txt }); S.audit.length = Math.min(S.audit.length, 400) }
-export const hist = (a, txt, user = me()?.name || 'Sistema') => { S.hist.unshift({ d: S.day, act: a.id, user, txt }); S.hist.length = Math.min(S.hist.length, 1500) }
+export const hist = (a, txt, user = me()?.name || 'Sistema') => { S.hist.unshift({ id: ++S.n, d: S.day, act: a.id, user, txt }); S.hist.length = Math.min(S.hist.length, 1500) }
 /** level: 0 informativo, 1 atención, 2 importante, 3 crítico */
 export function alert(type, a, to, why, level = 0) {
   const T = [...new Set(to.filter(Boolean))]
@@ -416,20 +416,27 @@ export const logout = () => { audit('Salió'); S.u = null; commit() }
 export const setProject = (id) => { S.cur = id; commit() }
 export const say = (m) => { (S.chat[S.u] ||= []).push(m); S.chat[S.u] = S.chat[S.u].slice(-20); commit() }
 export const clearChat = () => { S.chat[S.u] = []; commit() }
+/** Nadie ha empezado: la simulación está en su primer día. */
+export const atZero = () => S.zero && S.day === START
+/** Último día de los proyectos activos: ahí termina la simulación en vivo. */
+export const lastDay = () => S.projects.filter((p) => !p.off).map((p) => p.en).sort().at(-1) || S.day
 export const advance = (n) => { for (let i = 0; i < n; i++) nextDay(); commit() }
 export const nextDay = () => { S.day = add(S.day, 1); step(); runRules(); if (dow(S.day) === 1) snapshot() }
-function init() {
+/** Empieza en 0, con el plan cargado y nada hecho, o con meses de trabajo ya simulados (`ahead`). */
+function init(ahead) {
   const acts = baseActs()
-  S = { v: 12, day: START, r: 20271118, n: 1000, u: null, cur: 1, projects: [{ ...PROJECT }], acts, users: baseUsers(acts), areas: baseAreas(), perms: basePerms(), rules: baseRules(), dels: [], daily: [], exts: [], alerts: [], hist: [], audit: [], curve: [], chat: {} }
+  if (!ahead) acts.forEach((a) => { a.prog = 0 })
+  S = { v: 13, zero: !ahead, day: START, r: 20271118, n: 1000, u: null, cur: 1, projects: [{ ...PROJECT }], acts, users: baseUsers(acts), areas: baseAreas(), perms: basePerms(), rules: baseRules(), dels: [], daily: [], exts: [], alerts: [], hist: [], audit: [], curve: [], chat: {} }
   touch(); snapshot()
+  if (!ahead) return
   while (S.day < OPEN) nextDay()
   step.seed()
   snapshot()
   S.alerts.forEach((n) => { if (diff(n.d, S.day) > 3) n.read = S.users.map((u) => u.id) })
 }
-export const reset = () => { const u = S.u; init(); S.u = u; audit('Reinició la demostración'); commit() }
+export const reset = (ahead = false) => { const u = S.u; init(ahead); S.u = u; audit('Reinició la demostración'); commit() }
 export function start() {
-  try { const s = JSON.parse(localStorage.getItem(KEY)); if (s?.v === 12) S = s } catch { /* datos ilegibles: se empieza de nuevo */ }
+  try { const s = JSON.parse(localStorage.getItem(KEY)); if (s?.v === 13) S = s } catch { /* datos ilegibles: se empieza de nuevo */ }
   touch()
   if (!S) init()
 }

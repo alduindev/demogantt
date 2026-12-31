@@ -1,10 +1,10 @@
 import { useMemo } from 'react'
-import { CircleCheck, Clock, FileText, Flag, ListChecks, TrendingUp } from 'lucide-react'
+import { CircleCheck, Clock, FileText, Flag, ListChecks, Play, TrendingUp } from 'lucide-react'
 import { DSTATUS } from '../lib/model.js'
-import { S, act, can, canJudge, getVersion, isMine, leaves, me, pendingExts, project, settleExt, status, summary, visible } from '../lib/engine.js'
+import { S, act, atZero, can, canJudge, getVersion, isMine, leaves, me, pendingExts, project, settleExt, status, summary, visible } from '../lib/engine.js'
 import { advice, attention, byArea, byOwner, curve, dueWithin, isCritical, kpis, riskLevel, slackMap } from '../lib/analysis.js'
 import { diff, fd, fdl, pct, plural } from '../lib/dates.js'
-import { ActLink, ActList, Chip, Dot, Empty, Filters, Num, Panel, applyFilters, isFiltered, tone, useFilters, useUI } from '../ui/kit.jsx'
+import { ActLink, ActList, Avatar, Chip, Dot, Empty, Filters, Num, Panel, applyFilters, isFiltered, tone, useFilters, useUI } from '../ui/kit.jsx'
 import { Compliance, Kpis, SCurve, StatusBar } from '../ui/charts.jsx'
 import { Version } from '../ui/Deliver.jsx'
 
@@ -20,7 +20,7 @@ export default function Inicio() {
   const facts = [[k.n, 'actividades', ListChecks, 'accent', 'gantt'], [k.c.done, 'cumplidas', CircleCheck, 'done', 'gantt?done'], [k.c.pend + k.c.nodate, 'pendientes o sin datos', Clock, 'pend', 'gantt?pend'], [wait.length, 'entregables por revisar', FileText, 'rev', 'entregables?rev'], [crit.length, 'críticas', Flag, 'late', 'gantt']]
   return (
     <div className="grid gap-4">
-      <Hero p={p} over={p ? p.name : 'Todos los proyectos'} title={title(k.c)}><p className="mt-3 flex flex-wrap items-center gap-2 text-white/85">Riesgo del proyecto <span className="chip bg-white! text-ink!"><Dot s={risk.s} className="mr-1.5" />{risk.l}</span></p></Hero>
+      <Hero p={p} over={p ? p.name : 'Todos los proyectos'} title={title(k.c)}>{!atZero() && <p className="mt-3 flex flex-wrap items-center gap-2 text-white/85">Riesgo del proyecto <span className="chip bg-white! text-ink!"><Dot s={risk.s} className="mr-1.5" />{risk.l}</span></p>}</Hero>
       <Facts items={facts} />
       <Filters f={f} set={set} L={all} search={false} />
       {!L.length && <Panel><Empty>{isFiltered(f) ? 'Ninguna actividad coincide con los filtros.' : 'Este proyecto aún no tiene actividades. Impórtalas desde Excel en Proyectos o créalas en el Cronograma Gantt.'}</Empty></Panel>}
@@ -29,6 +29,7 @@ export default function Inicio() {
           <Panel title="Avance planificado y real" note={dif ? `${plural(Math.abs(dif), 'punto', 'puntos')} por ${dif > 0 ? 'encima' : 'debajo'} de lo previsto` : 'Según lo previsto'}><SCurve data={curve(L, f.area, exact)} event={p?.event} />{!exact && <p className="text-sm text-mute">Con estos filtros solo se conoce el avance real de hoy.</p>}</Panel>
           <Panel title="Qué recomienda el asistente" note="Claude, simulado">{tips.length ? <ul className="divide-y divide-line">{tips.slice(0, 5).map((r) => <li key={r.t} className="py-2.5">{r.ids.length === 1 ? <button className="link font-normal" onClick={() => open(r.ids[0])}>{r.t}</button> : r.t}</li>)}</ul> : <Empty>No hay desviaciones que corregir.</Empty>}<button className="btn mt-2" onClick={() => go('asistente')}>Preguntar al asistente</button></Panel>
         </div>
+        <Recent ids={ids} />
         <Panel title="Indicadores del plan" note={`${kpis(L).filter((x) => x.ok).length} de 6 en meta`}><Kpis wide rows={kpis(L)} /></Panel>
         <Panel title="Actividades por estado" note="Toca un estado para filtrar"><StatusBar c={k.c} n={k.n} picked={f.st} onPick={(s) => set({ st: f.st === s ? '' : s })} /></Panel>
         <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
@@ -48,12 +49,18 @@ export default function Inicio() {
     </div>
   )
 }
+/** Lo que acaba de pasar: crece mientras avanza la simulación. */
+function Recent({ ids }) {
+  const L = S.hist.filter((h) => ids.has(h.act)).slice(0, 5)
+  return <Panel title="Lo último que pasó" note={L.length ? fdl(S.day) : null}>{L.length ? <ul className="divide-y divide-line">{L.map((h) => <li key={h.id} className="enter flex items-center gap-3 py-2.5"><Avatar name={h.user} /><span className="min-w-0 flex-1"><span className="block">{h.txt}</span><span className="block text-sm text-mute"><ActLink id={h.act} />. {h.user}, {fd(h.d)}</span></span></li>)}</ul> : <Empty>Aún no hay movimientos. Aparecerán aquí al simular los días.</Empty>}</Panel>
+}
 /** Portada con los colores de la CCL y la cuenta regresiva al evento. */
 function Hero({ p, over, title, children }) {
+  const { play } = useUI(), zero = atZero()
   const left = p?.event ? diff(S.day, p.event) : null, done = p?.event ? Math.max(0, Math.min(100, (100 * diff(p.st, S.day)) / (diff(p.st, p.event) || 1))) : 0
   return (
     <header className="grid items-center gap-x-10 gap-y-6 rounded-xl bg-navy p-5 text-white sm:p-7 lg:grid-cols-[minmax(0,1fr)_300px]">
-      <div><p className="text-white/80">{over}</p><h1 className="mt-1 text-[26px] leading-tight font-bold text-balance sm:text-[34px]">{title}</h1>{children}</div>
+      <div><p className="text-white/80">{over}</p><h1 className="mt-1 text-[26px] leading-tight font-bold text-balance sm:text-[34px]">{zero ? 'Todo listo para empezar' : title}</h1>{children}{zero && <><p className="mt-3 max-w-[56ch] text-white/85">El plan ya está cargado y nadie ha empezado. Simula los días y mira cómo se suman avances, entregables y alertas.</p><button className="btn mt-4 border-gold bg-gold text-navy hover:border-gold hover:brightness-105" onClick={play}><Play size={16} aria-hidden /> Simular en vivo</button></>}</div>
       {left != null && <div>
         <p className="flex items-baseline gap-2.5">{left > 0 ? <><b className="text-5xl leading-none font-bold text-gold tabular-nums" style={{ fontStretch: '115%' }}><Num value={left} /></b>{left === 1 ? 'día para el evento' : 'días para el evento'}</> : <b className="text-2xl font-bold text-gold">{left ? 'El evento ya empezó' : 'El evento es hoy'}</b>}</p>
         <div className="relative mt-4 h-2 rounded-full bg-white/20"><i className="grow block h-full rounded-full bg-gold" style={{ width: `${done}%` }} /></div>
@@ -74,7 +81,7 @@ function Own({ all, u }) {
       <Facts items={[[k.n, 'a tu cargo', ListChecks, 'accent', 'mias'], [k.c.done, 'cumplidas', CircleCheck, 'done', 'mias'], [k.c.rev, 'en revisión', FileText, 'rev', 'entregables?rev'], [k.comply == null ? 'Sin datos' : pct(k.comply), 'de lo previsto a hoy', TrendingUp, 'risk', 'seguimiento']]} />
       <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
         <div className="grid gap-4"><Panel title="Atender primero" note={att.length || null}><ActList items={att} empty="Nada vencido, observado ni en riesgo." /></Panel>{due.length > 0 && <Panel title="Próximos vencimientos" note="14 días"><ActList items={due} /></Panel>}<Panel title="En curso" note={going.length || null}><ActList items={going} empty="No tienes actividades en curso." /></Panel>{next.length > 0 && <Panel title="Por empezar" note={next.length}><ActList items={next} max={4} /></Panel>}{loose.length > 0 && <Panel title="Sin fecha en el Gantt" note={loose.length}><ActList items={loose} max={5} /></Panel>}</div>
-        <div className="grid gap-4"><Panel title="Avance de hoy"><p className="mb-3">Registra qué hiciste, qué falta y si algo te bloquea.</p><button className="btn btn-main" onClick={() => go('seguimiento')}>Registrar avance</button></Panel>
+        <div className="grid gap-4"><Recent ids={ids} /><Panel title="Avance de hoy"><p className="mb-3">Registra qué hiciste, qué falta y si algo te bloquea.</p><button className="btn btn-main" onClick={() => go('seguimiento')}>Registrar avance</button></Panel>
           <Panel title="Tus últimos entregables">{D.length ? <ul className="divide-y divide-line">{D.map((d) => <li key={d.id} className="flex items-center justify-between gap-3 py-2.5"><span className="min-w-0"><ActLink id={d.act} /><span className="block truncate text-sm text-mute">{d.name}</span></span><Chip s={{ rev: 'rev', ok: 'done', obs: 'obs', rej: 'late' }[d.st]}>{DSTATUS[d.st]}</Chip></li>)}</ul> : <Empty>Aún no presentas entregables.</Empty>}</Panel></div>
       </div>
     </div>

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { Bell, Bot, CalendarDays, ChartGantt, ChevronsUpDown, ClipboardCheck, FileBarChart, FileText, FolderKanban, House, ListChecks, LogOut, Menu, Pause, Play, Settings, X } from 'lucide-react'
 import { ROLES } from './lib/model.js'
-import { S, act, advance, can, canSee, getVersion, login, logout, me, myAlerts, projects, setProject, storageFull, subscribe } from './lib/engine.js'
+import { S, act, advance, can, canSee, getVersion, lastDay, login, logout, me, myAlerts, projects, setProject, storageFull, subscribe } from './lib/engine.js'
 import { fdl } from './lib/dates.js'
 import { Avatar, Modal, Pick, UI } from './ui/kit.jsx'
 import Detail from './ui/Detail.jsx'
@@ -36,11 +36,16 @@ export default function App() {
     go: (r) => (location.hash = r),
     edit: (id, preset) => setForm({ id, preset }),
     confirm: (text, action, fn) => setAsk({ text, action, fn }),
+    play: () => setLive(true),
     toast: (t) => { if (!t) return; setMsg(t); clearTimeout(timer.current); timer.current = setTimeout(() => setMsg(''), 4500) },
   }), [])
   useEffect(() => {
     if (!live) return
-    const t = setInterval(() => (me() ? advance(1) : setLive(false)), 2500) // un día cada 2,5 segundos
+    const t = setInterval(() => {
+      if (!me()) return setLive(false)
+      if (S.day >= lastDay()) { setLive(false); return ui.toast('La simulación llegó al final del proyecto.') }
+      advance(1)
+    }, 1000) // un día por segundo
     return () => clearInterval(t)
   }, [live])
   const u = me(), [page, arg] = hash.split('?')
@@ -87,6 +92,7 @@ export default function App() {
               <button className={`btn min-h-9 ${live ? '' : 'btn-main'}`} onClick={() => setLive(!live)}>{live ? <><i className="live size-2 rounded-full bg-late" /><Pause size={16} /> Pausar</> : <><Play size={16} /> Simular en vivo</>}</button>
               <button className="btn min-h-9" onClick={() => advance(1)}>+1 día</button>
               <button className="btn min-h-9" onClick={() => advance(7)}>+7 días</button>
+              <button className="btn min-h-9" onClick={() => advance(30)}>+30 días</button>
             </div>
           </header>
           {storageFull && <p role="alert" className="bg-gold px-4 py-2 text-sm font-medium text-navy sm:px-6">El navegador no tiene espacio para guardar más. Lo último que hiciste se perderá al cerrar la página.</p>}

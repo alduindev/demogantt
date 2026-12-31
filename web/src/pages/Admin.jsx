@@ -83,5 +83,5 @@ function Audit() {
 }
 function Demo() {
   const { confirm, toast } = useUI()
-  return <Panel title="Datos de demostración"><p className="max-w-[70ch]">Todo se guarda solo en este navegador. Al reiniciar vuelven las actividades originales de Tecnosalud y se pierde lo que hayas creado, importado o aprobado.</p><button className="btn mt-4" onClick={() => confirm('Se borrarán todos tus cambios en este navegador. No se puede deshacer.', 'Reiniciar demostración', () => { reset(); toast('Demostración reiniciada.') })}>Reiniciar demostración</button></Panel>
+  return <Panel title="Datos de demostración"><p className="max-w-[70ch]">Todo se guarda solo en este navegador. Al reiniciar se pierde lo que hayas creado, importado o aprobado.</p><div className="mt-4 grid gap-4 sm:grid-cols-2">{[[false, 'Empezar en 0', 'El plan de Tecnosalud cargado y nada hecho. Se llena al simular.', 'La demostración empieza en 0.'], [true, 'Cargar ejemplo avanzado', 'Abre el 25 de agosto de 2027, con trabajo en cada etapa y para cada perfil.', 'Ejemplo avanzado cargado.']].map(([ahead, l, d, ok]) => <div key={l}><button className="btn" onClick={() => confirm('Se borrarán todos tus cambios en este navegador. No se puede deshacer.', l, () => { reset(ahead); toast(ok) })}>{l}</button><p className="mt-2 text-sm text-mute">{d}</p></div>)}</div></Panel>
 }

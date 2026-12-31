@@ -38,13 +38,14 @@ function ready(own, T) {
 }
 
 export function step() {
-  const t = S.day, shown = S.day > OPEN
+  const t = S.day, shown = S.zero || S.day > OPEN
   for (const d of S.dels.filter((d) => d.st === 'rev' && !d.man && d.d < t)) if (rnd() < 0.15) review(d)
   for (const e of S.exts.filter((e) => !e.st && !e.man && e.d < t)) if (rnd() < 0.15) settleExt(e, rnd() < 0.7, '', project(act(e.act).p).coord || 'Sistema', true)
   for (const d of S.daily) if (d.kind && !d.fixed && d.d < t && !act(d.act).man && rnd() < 0.12) d.fixed = t
   let logs = 0
   for (const a of S.acts) {
-    if (undated(a)) { a.prog = Math.min(95, a.prog + Math.round(rnd() * 3)); a.upd = t }
+    if (S.zero && !a.st && !a.man && !a.done && !a.prog && a.own.length && rnd() < 0.004) { a.prog = 5; a.upd = t } // empieza aunque el Gantt no le puso fecha
+    else if (undated(a)) { a.prog = Math.min(95, a.prog + Math.round(rnd() * 3)); a.upd = t }
     else if (!a.st && !a.man && !a.done && status(a) === 'obs' && rnd() < 0.2) deliver(a)
   }
   for (const a of S.acts) {
@@ -66,7 +67,7 @@ export function step() {
     }
     if (s === 'late' && rnd() < 0.05) askExtension(a, add(t, 7 + Math.floor(rnd() * 8)), 'El proveedor entregó fuera de fecha.', a.own[0] || 'Equipo Ferias', true)
   }
-  // Desde que abre la demostración, casi cada día alguien entrega antes de su fecha.
+  // Casi cada día alguien entrega antes de su fecha.
   if (shown && rnd() < 0.75) { const T = teams(), a = ready(pick(T), T); if (a?.prog > 30) deliver(a) }
 }
 /** Deja trabajo en cada etapa para que todos los perfiles abran con algo que hacer. */
