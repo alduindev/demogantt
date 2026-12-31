@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'reac
 import { Bell, Bot, CalendarDays, ChartGantt, ChevronsUpDown, ClipboardCheck, FileBarChart, FileText, FolderKanban, House, ListChecks, LogOut, Menu, Pause, Play, Settings, X } from 'lucide-react'
 import { ROLES } from './lib/model.js'
 import { S, act, advance, can, canSee, getVersion, login, logout, me, myAlerts, projects, setProject, storageFull, subscribe } from './lib/engine.js'
-import { diff, fdl } from './lib/dates.js'
+import { fdl } from './lib/dates.js'
 import { Avatar, Modal, Pick, UI } from './ui/kit.jsx'
 import Detail from './ui/Detail.jsx'
 import ActForm from './ui/ActForm.jsx'
@@ -101,32 +101,23 @@ export default function App() {
   )
 }
 
-/** El calendario real de la feria por área, con el día del evento. */
-function Plan() {
-  const A = S.acts.filter((a) => a.st && a.en), p = projects()[0] || S.projects?.[0], ends = (k) => A.map((a) => a[k]).sort()
-  if (!A.length) return null
-  const from = ends('st')[0], span = diff(from, ends('en').at(-1)) || 1, at = (d) => (100 * diff(from, d)) / span
-  const rows = S.areas.map((x) => [x.name, A.filter((a) => a.area === x.name)]).filter(([, L]) => L.length).map(([n, L]) => [n, L.map((a) => a.st).sort()[0], L.map((a) => a.en).sort().at(-1)]).sort((a, b) => (a[1] < b[1] ? -1 : 1)).slice(0, 7)
-  return (
-    <div className="hidden sm:block">
-      <div className="relative grid gap-2.5" aria-hidden>
-        {rows.map(([n, a, b], i) => <div key={n} className="grid grid-cols-[120px_minmax(0,1fr)] items-center gap-3 text-sm text-white/80"><span className="truncate">{n}</span><span className="relative h-2.5 rounded-full bg-white/10"><i className={`grow absolute inset-y-0 rounded-full ${i % 2 ? 'bg-pro' : 'bg-gold'}`} style={{ left: `${at(a)}%`, width: `${Math.max(2, at(b) - at(a))}%`, animationDelay: `${i * 80}ms` }} /></span></div>)}
-      </div>
-      <p className="mt-4 text-sm text-white/80">{S.acts.length} actividades en seguimiento{p?.event ? `, evento el ${fdl(p.event).replace(/^.*?, /, '')}` : ''}</p>
-    </div>
-  )
-}
+// Qué hace la plataforma, sin mostrar datos antes de entrar.
+const ABOUT = [
+  [ChartGantt, 'Planifica', 'Reúne actividades, fechas y responsables en un solo cronograma.'],
+  [Bell, 'Avisa a tiempo', 'Alerta antes de cada vencimiento y cuando algo se retrasa.'],
+  [ClipboardCheck, 'Da seguimiento', 'Registra avances, revisa entregables y muestra cómo va el evento.'],
+]
 function Login() {
-  const U = S.users.filter((u) => u.on), n = (u) => S.acts.filter((a) => a.own.includes(u.name)).length, main = U.filter((u) => u.role !== 'res' || U.filter((x) => x.role === 'res').indexOf(u) < 2), more = U.filter((u) => !main.includes(u))
+  const U = S.users.filter((u) => u.on), main = U.filter((u) => u.role !== 'res' || U.filter((x) => x.role === 'res').indexOf(u) < 2), more = U.filter((u) => !main.includes(u))
   return (
     <div className="grid min-h-dvh lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
       <section className="flex flex-col justify-between gap-10 bg-navy p-6 text-white sm:p-10 lg:sticky lg:top-0 lg:h-dvh lg:px-14">
         <div><img src={logo} alt="Cámara de Comercio de Lima" width="800" height="182" className="h-auto w-[230px]" /><span className="mt-3 block text-lg font-semibold text-gold" style={{ fontStretch: '115%' }}>Smart Events</span></div>
         <div>
-          <h1 className="max-w-[14ch] text-4xl leading-[1.05] font-bold sm:text-[52px]" style={{ fontStretch: '118%' }}>Sigue Tecnosalud {'día\u00a0a\u00a0día'}</h1>
-          <p className="mt-5 max-w-[46ch] text-lg text-white/80">Qué está vencido, quién lo tiene a cargo y qué falta aprobar en la feria de noviembre de 2027.</p>
+          <h1 className="max-w-[17ch] text-4xl leading-[1.08] font-bold text-balance sm:text-[46px]" style={{ fontStretch: '118%' }}>Organiza cada evento de principio a fin</h1>
+          <p className="mt-5 max-w-[46ch] text-lg text-white/80">La plataforma de la Cámara de Comercio de Lima para planificar sus ferias y eventos, y coordinar a los equipos que los hacen posibles.</p>
         </div>
-        <Plan />
+        <ul className="grid gap-5">{ABOUT.map(([Icon, t, d], i) => <li key={t} className="enter flex items-start gap-4" style={{ animationDelay: `${150 + i * 120}ms` }}><span className="grid size-11 shrink-0 place-items-center rounded-full bg-gold text-navy"><Icon size={21} aria-hidden /></span><span className="max-w-[44ch]"><b className="block font-semibold">{t}</b><span className="text-white/80">{d}</span></span></li>)}</ul>
       </section>
       <section className="flex flex-col justify-center p-6 sm:p-10 lg:px-14 lg:py-6">
         <h2 className="text-2xl font-bold">Elige un perfil</h2>
@@ -135,7 +126,7 @@ function Login() {
           {main.map((u) => (
             <li key={u.id}><button onClick={() => login(u.id)} className="grid w-full grid-cols-[40px_1fr] items-center gap-4 rounded-lg border border-line bg-surface px-4 py-2 text-left transition hover:border-accent active:scale-99">
               <Avatar name={u.name} className="size-10" />
-              <span><b className="font-semibold">{u.name}</b><span className="block text-sm text-mute">{ROLES[u.role].l}{u.role === 'res' ? `, ${n(u)} actividades` : u.area ? `, área ${u.area}` : ''}. {ROLES[u.role].d}</span></span>
+              <span><b className="font-semibold">{u.name}</b><span className="block text-sm text-mute">{ROLES[u.role].l}{u.role !== 'res' && u.area ? `, área ${u.area}` : ''}. {ROLES[u.role].d}</span></span>
             </button></li>
           ))}
         </ul>
