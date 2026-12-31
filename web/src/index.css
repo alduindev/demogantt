@@ -3,29 +3,29 @@
 
 @theme static {
   --font-sans: 'Archivo Variable', system-ui, sans-serif;
-  --color-bg: light-dark(#eff4f9, #071525);
-  --color-surface: light-dark(#ffffff, #0f2238);
-  --color-line: light-dark(#d3deea, #263d58);
-  --color-ink: light-dark(#092442, #e6eef7);
-  --color-mute: light-dark(#4a607a, #9fb3c9);
+  --color-bg: #eff4f9;
+  --color-surface: #ffffff;
+  --color-line: #d3deea;
+  --color-ink: #092442;
+  --color-mute: #4a607a;
   /* Colores de la CCL, tomados de camaralima.org.pe */
-  --color-navy: light-dark(#092442, #040d18);
+  --color-navy: #092442;
   --color-gold: #ffc325;
-  --color-accent: light-dark(#0074c5, #55aeee);
-  --color-onaccent: light-dark(#ffffff, #071525);
+  --color-accent: #0074c5;
+  --color-onaccent: #ffffff;
   /* Estados: estos colores no se usan para nada más. */
-  --color-done: light-dark(#2b8a5b, #4fb985);
-  --color-pro: light-dark(#4a9fdc, #6db8ee);
-  --color-risk: light-dark(#d98300, #f0a63a);
-  --color-late: light-dark(#c8372d, #f0766c);
-  --color-rev: light-dark(#7657b8, #a78ae0);
-  --color-apr: light-dark(#a8397a, #dd7db3);
-  --color-pend: light-dark(#a8b7c7, #5a7089);
-  --color-nodate: light-dark(#a8b7c7, #5a7089);
+  --color-done: #2b8a5b;
+  --color-pro: #4a9fdc;
+  --color-risk: #d98300;
+  --color-late: #c8372d;
+  --color-rev: #7657b8;
+  --color-apr: #a8397a;
+  --color-pend: #a8b7c7;
+  --color-nodate: #a8b7c7;
 }
 
 @layer base {
-  :root { color-scheme: light dark; }
+  :root { color-scheme: only light; }
   body { @apply bg-bg text-ink font-sans text-[15px] leading-normal; }
   h1, h2 { font-stretch: 108%; }
   button:not(:disabled), select, summary { cursor: pointer; }
