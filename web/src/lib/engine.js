@@ -200,6 +200,7 @@ export function askUpdate(a) {
   if (!can('ask')) return ''
   if (!a.own.length) return 'La actividad no tiene responsable asignado.'
   alert('ask', a, a.own, `${me().name} pide actualizar el avance.`, 1)
+  a.ask = { by: me().name, d: S.day }
   hist(a, 'Pidió una actualización de avance'); commit()
   return `Se pidió la actualización a ${a.own.join(' y ')}.`
 }
@@ -207,9 +208,10 @@ export function askUpdate(a) {
 /* ---------- seguimiento diario ---------- */
 export function logDaily(a, f, by = me().name, quiet) {
   a.prog = Math.max(0, Math.min(100, Math.round(f.prog))); a.upd = S.day
-  S.daily.unshift({ id: ++S.n, act: a.id, d: S.day, by, done: '', todo: '', kind: '', inc: '', why: '', next: '', evid: '', fixed: '', ...f, prog: a.prog })
+  S.daily.unshift({ id: ++S.n, act: a.id, d: S.day, by, done: '', todo: '', kind: '', inc: '', why: '', next: '', evid: '', fixed: '', ...f, prog: a.prog, man: !quiet })
   S.daily.length = Math.min(S.daily.length, 900)
   if (f.kind) alert('inc', a, [a.sup, ...(f.kind === 'Bloqueo' ? [bossOf(a)] : [])], `${by} reportó ${f.kind === 'Bloqueo' ? 'un bloqueo' : 'una incidencia'}: ${f.inc}`, f.kind === 'Bloqueo' ? 2 : 1)
+  if (a.ask) { alert('upd', a, [a.ask.by], `${by} respondió: lleva ${a.prog}%.${f.done ? ` ${f.done}` : ''}`); a.ask = null }
   if (!quiet) { a.man = true; hist(a, `Registró avance de ${a.prog}%`); audit(`Registró avance de ${a.prog}% en “${a.name}”`); commit() }
 }
 export function saveDaily(a, f) {
@@ -234,7 +236,7 @@ export function addDel(a, o, f, by = me().name, quiet) {
   a.upd = S.day
   alert('del', a, [...judges(a), a.sup], `${by} presentó “${d.name}”, versión ${v}.`)
   hist(a, `Presentó “${d.name}”, versión ${v}`, by)
-  if (!quiet) { d.man = a.man = true; audit(`Presentó “${d.name}” en “${a.name}”`); commit() }
+  if (!quiet) { if (a.out.every((x) => ['ok', 'rev'].includes(lastDel(a, x.id)?.st))) a.prog = 100; d.man = a.man = true; audit(`Presentó “${d.name}” en “${a.name}”`); commit() }
   return d
 }
 export function submit(a, o, f) {
@@ -290,7 +292,7 @@ export function receive(d, f) {
 export function comment(d, t) {
   if (!t.trim()) return ''
   const a = act(d.act)
-  d.com.push({ by: me().name, d: S.day, t: t.trim() })
+  d.com.push({ by: me().name, d: S.day, t: t.trim() }); d.ask = { by: me().name, d: S.day }
   alert('com', a, [...a.own, a.sup, ...judges(a)].filter((n) => n !== me().name), `${me().name} comentó “${d.name}”: ${t.trim()}`)
   commit()
   return 'Comentario agregado.'
@@ -315,6 +317,7 @@ export function settleExt(e, ok, ans, by = me().name, quiet) {
   if (!quiet && !can('extend')) return 'Tu perfil no puede decidir ampliaciones.'
   if (e.st) return 'Esta solicitud ya fue decidida.'
   const a = act(e.act)
+  if (a.done) return 'La actividad ya está cumplida: la ampliación no hace falta.'
   if (ok && (!a.en || e.en <= a.en)) return a.en ? `La actividad ya vence el ${fd(a.en)}: aprobar esta solicitud no ampliaría el plazo. Recházala o pide una nueva fecha.` : 'La actividad ya no tiene fechas. Rechaza la solicitud.'
   Object.assign(e, { st: ok ? 'ok' : 'no', ans, by2: by, d2: S.day })
   const was = a.en
@@ -324,7 +327,7 @@ export function settleExt(e, ok, ans, by = me().name, quiet) {
   if (!quiet) { audit(`${ok ? 'Aprobó' : 'Rechazó'} la ampliación de “${a.name}”`); commit() }
   return ok ? 'Ampliación aprobada. El cronograma ya tiene la nueva fecha.' : 'Ampliación rechazada.'
 }
-export const pendingExts = (L = visible()) => { const ids = new Set(L.map((a) => a.id)); return S.exts.filter((e) => !e.st && ids.has(e.act)) }
+export const pendingExts = (L = visible()) => { const ids = new Set(L.map((a) => a.id)); return S.exts.filter((e) => !e.st && ids.has(e.act) && !act(e.act).done) }
 
 /* ---------- alertas automáticas (una revisión por día) ---------- */
 export function runRules() {
@@ -413,7 +416,7 @@ export const saveArea = (old, name, boss) => admin(() => {
 export const setRules = (f) => admin(() => { if (f.esc && !(f.esc[0] < f.esc[1])) return 'El aviso a Gerencia debe tener más días que el aviso al encargado.'; if (f.pre && !(f.pre[0] > f.pre[1] && f.pre[1] > f.pre[2])) return 'Los avisos previos van de más a menos días.'; Object.assign(S.rules, f) }, 'Cambió las reglas de seguimiento')
 
 /* ---------- sesión y simulación ---------- */
-export const login = (id) => { S.u = id; audit('Ingresó'); commit() }
+export const login = (id) => { S.u = id; const P = projects(); if (P.length && (P.length === 1 || (S.cur && !P.some((p) => p.id === S.cur)))) S.cur = P[0].id; audit('Ingresó'); commit() }
 export const logout = () => { audit('Salió'); S.u = null; commit() }
 export const setProject = (id) => { S.cur = id; commit() }
 export const say = (m) => { (S.chat[S.u] ||= []).push(m); S.chat[S.u] = S.chat[S.u].slice(-20); commit() }
@@ -429,7 +432,7 @@ function init(ahead) {
   const acts = baseActs()
   if (!ahead) acts.forEach((a) => { a.prog = 0 })
   S = { v: 13, zero: !ahead, day: START, r: 20271118, n: 1000, u: null, cur: 1, projects: [{ ...PROJECT }], acts, users: baseUsers(acts), areas: baseAreas(), perms: basePerms(), rules: baseRules(), dels: [], daily: [], exts: [], alerts: [], hist: [], audit: [], curve: [], chat: {} }
-  touch(); snapshot()
+  uploads.clear(); touch(); snapshot()
   if (!ahead) return
   while (S.day < OPEN) nextDay()
   step.seed()

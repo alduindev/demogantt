@@ -17,7 +17,7 @@ export default function Inicio() {
   const L = applyFilters(all, f), k = summary(L), att = attention(L), due = dueWithin(L, 14), slack = slackMap(), crit = L.filter((a) => isCritical(a, slack)).sort((a, b) => (a.en < b.en ? -1 : 1))
   const ids = new Set(L.map((a) => a.id)), wait = S.dels.filter((d) => d.st === 'rev' && ids.has(d.act)), mine = wait.filter((d) => canJudge(act(d.act))), exts = pendingExts(L)
   const p = project(S.cur), risk = riskLevel(L), exact = !f.q && !f.who && !f.st && !f.from && !f.to && u.pr === 'all' && can('conf'), tips = advice(L), dif = Math.round(k.real) - Math.round(k.plan)
-  const facts = [[k.n, 'actividades', ListChecks, 'accent', 'gantt'], [k.c.done, 'cumplidas', CircleCheck, 'done', 'gantt?done'], [k.c.pend + k.c.nodate, 'pendientes o sin datos', Clock, 'pend', 'gantt?pend'], [wait.length, 'entregables por revisar', FileText, 'rev', 'entregables?rev'], [crit.length, 'críticas', Flag, 'late', 'gantt']]
+  const facts = [[k.n, 'actividades', ListChecks, 'accent', 'gantt'], [k.c.done, 'cumplidas', CircleCheck, 'done', 'gantt?done'], [k.c.pend + k.c.nodate, 'pendientes o sin datos', Clock, 'pend', 'gantt?pend,nodate'], [wait.length, 'entregables por revisar', FileText, 'rev', 'entregables?rev'], [crit.length, 'críticas', Flag, 'late', 'gantt?criticas']]
   return (
     <div className="grid gap-4">
       <Hero p={p} over={p ? p.name : 'Todos los proyectos'} title={title(k.c)}>{!atZero() && <p className="mt-3 flex flex-wrap items-center gap-2 text-white/85">Riesgo del proyecto <span className="chip bg-white! text-ink!"><Dot s={risk.s} className="mr-1.5" />{risk.l}</span></p>}</Hero>
@@ -33,13 +33,13 @@ export default function Inicio() {
         <Panel title="Indicadores del plan" note={`${kpis(L).filter((x) => x.ok).length} de 6 en meta`}><Kpis wide rows={kpis(L)} /></Panel>
         <Panel title="Actividades por estado" note="Toca un estado para filtrar"><StatusBar c={k.c} n={k.n} picked={f.st} onPick={(s) => set({ st: f.st === s ? '' : s })} /></Panel>
         <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
-          <div className="grid gap-4">
+          <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
             <Panel title="Atender primero" note={att.length || null}><ActList items={att} empty="No hay actividades vencidas, observadas ni en riesgo." /></Panel>
             {mine.length > 0 && <Panel title="Esperan tu decisión" note={mine.length}><div className="divide-y divide-line">{mine.slice(0, 4).map((d) => <Version key={d.id} d={d} head={<p className="text-sm text-mute"><ActLink id={d.act} /></p>} />)}</div>{mine.length > 4 && <button className="btn mt-2" onClick={() => go('entregables?rev')}>Ver los {mine.length}</button>}</Panel>}
             {can('extend') && exts.length > 0 && <Panel title="Ampliaciones de plazo por decidir" note={exts.length}><ul className="divide-y divide-line">{exts.map((e) => <li key={e.id} className="flex flex-wrap items-center gap-3 py-3"><div className="min-w-0 flex-1 basis-60"><ActLink id={e.act} /><p className="text-sm text-mute">{e.by}: del {fd(e.from)} al {fd(e.en)}. {e.why}</p></div><button className="btn btn-main min-h-9" onClick={() => toast(settleExt(e, true, ''))}>Aprobar</button><button className="btn min-h-9" onClick={() => toast(settleExt(e, false, ''))}>Rechazar</button></li>)}</ul></Panel>}
             <Panel title="Próximos vencimientos" note="14 días"><ActList items={due} empty="Nada vence en los próximos 14 días." /></Panel>
           </div>
-          <div className="grid gap-4">
+          <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
             <Panel title="Avance por área" note="Real frente a lo previsto"><Compliance rows={byArea(L)} picked={f.area} onPick={(a) => set({ area: f.area === a ? '' : a })} /></Panel>
             <Panel title="Avance por responsable"><Compliance rows={byOwner(L)} max={6} picked={f.who === '-' ? 'Sin asignar' : f.who} onPick={(w) => { const x = w === 'Sin asignar' ? '-' : w; set({ who: f.who === x ? '' : x }) }} /></Panel>
             <Panel title="Actividades críticas" note={`Holgura de ${S.rules.slack} días o menos`}><ActList items={crit} max={5} empty="No hay actividades críticas abiertas." /></Panel>
@@ -78,10 +78,10 @@ function Own({ all, u }) {
   return (
     <div className="grid gap-4">
       <Hero p={project(S.cur)} over={`${u.name}, ${fdl(S.day)}`} title={att.length ? `Tienes ${plural(att.length, 'actividad por atender', 'actividades por atender')}` : k.c.pro ? 'Vas al día' : 'No tienes nada urgente'} />
-      <Facts items={[[k.n, 'a tu cargo', ListChecks, 'accent', 'mias'], [k.c.done, 'cumplidas', CircleCheck, 'done', 'mias'], [k.c.rev, 'en revisión', FileText, 'rev', 'entregables?rev'], [k.comply == null ? 'Sin datos' : pct(k.comply), 'de lo previsto a hoy', TrendingUp, 'risk', 'seguimiento']]} />
+      <Facts items={[[k.n, 'a tu cargo', ListChecks, 'accent', 'mias'], [k.c.done, 'cumplidas', CircleCheck, 'done', 'mias?done'], [k.c.rev, 'en revisión', FileText, 'rev', 'entregables?rev'], [k.comply == null ? 'Sin datos' : pct(k.comply), 'de lo previsto a hoy', TrendingUp, 'risk', 'seguimiento']]} />
       <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
-        <div className="grid gap-4"><Panel title="Atender primero" note={att.length || null}><ActList items={att} empty="Nada vencido, observado ni en riesgo." /></Panel>{due.length > 0 && <Panel title="Próximos vencimientos" note="14 días"><ActList items={due} /></Panel>}<Panel title="En curso" note={going.length || null}><ActList items={going} empty="No tienes actividades en curso." /></Panel>{next.length > 0 && <Panel title="Por empezar" note={next.length}><ActList items={next} max={4} /></Panel>}{loose.length > 0 && <Panel title="Sin fecha en el Gantt" note={loose.length}><ActList items={loose} max={5} /></Panel>}</div>
-        <div className="grid gap-4"><Recent ids={ids} /><Panel title="Avance de hoy"><p className="mb-3">Registra qué hiciste, qué falta y si algo te bloquea.</p><button className="btn btn-main" onClick={() => go('seguimiento')}>Registrar avance</button></Panel>
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-4"><Panel title="Atender primero" note={att.length || null}><ActList items={att} empty="Nada vencido, observado ni en riesgo." /></Panel>{due.length > 0 && <Panel title="Próximos vencimientos" note="14 días"><ActList items={due} /></Panel>}<Panel title="En curso" note={going.length || null}><ActList items={going} empty="No tienes actividades en curso." /></Panel>{next.length > 0 && <Panel title="Por empezar" note={next.length}><ActList items={next} max={4} /></Panel>}{loose.length > 0 && <Panel title="Sin fecha en el Gantt" note={loose.length}><ActList items={loose} max={5} /></Panel>}</div>
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-4"><Recent ids={ids} /><Panel title="Avance de hoy"><p className="mb-3">Registra qué hiciste, qué falta y si algo te bloquea.</p><button className="btn btn-main" onClick={() => go('seguimiento')}>Registrar avance</button></Panel>
           <Panel title="Tus últimos entregables">{D.length ? <ul className="divide-y divide-line">{D.map((d) => <li key={d.id} className="flex items-center justify-between gap-3 py-2.5"><span className="min-w-0"><ActLink id={d.act} /><span className="block truncate text-sm text-mute">{d.name}</span></span><Chip s={{ rev: 'rev', ok: 'done', obs: 'obs', rej: 'late' }[d.st]}>{DSTATUS[d.st]}</Chip></li>)}</ul> : <Empty>Aún no presentas entregables.</Empty>}</Panel></div>
       </div>
     </div>

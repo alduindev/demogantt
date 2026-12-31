@@ -30,34 +30,39 @@ export function Inbox({ show, setShow }) {
 }
 export const useShow = () => { const [v, set] = useState(wanted); return [v, (x) => { try { localStorage.setItem(KEY, x ? 'on' : 'off') } catch { /* solo esta visita */ } set(x) }] }
 
-/** Avisos que aparecen al pasar los días. Si llegan muchos juntos, uno solo los resume. */
-export function Notices({ show, shift }) {
+const count = (L) => Object.entries(L.reduce((o, n) => ({ ...o, [n.type]: (o[n.type] || 0) + 1 }), {})).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([k, n]) => `${ALERTS[k]}: ${n}`).join('. ')
+const worst = (L) => (L.some((n) => n.type === 'late') ? 'late' : L.some((n) => n.level > 0) ? 'risk' : L.some((n) => n.type === 'done') ? 'done' : 'accent')
+const single = (n) => ({ id: n.id, s: alertTone(n), t: ALERTS[n.type], d: ['done', 'start'].includes(n.type) ? act(n.act).name : `${act(n.act).name}. ${n.why}`, n })
+
+/** Toda alerta nueva aparece en pantalla, la cause la simulación o una persona. Si llegan muchas juntas, una sola las resume.
+ *  Al entrar y al abrir Alertas se recuerda lo que sigue sin leer. */
+export function Notices({ show, shift, page }) {
   const { open, go } = useUI(), v = getVersion(), [cards, setCards] = useState([]), u = S.u
   const seen = useRef(null), top = () => myAlerts()[0]?.id || 0
   const drop = (id) => setCards((L) => L.filter((c) => c.id !== id))
-  if (!seen.current || seen.current.u !== u || S.day < seen.current.day) seen.current = { u, day: S.day, id: top(), at: 0 }
+  const push = (made) => { setCards((C) => [...made, ...C.filter((c) => !made.some((m) => m.id === c.id))].slice(0, 3)); made.forEach((c) => setTimeout(() => drop(c.id), 6500)) }
+  if (!seen.current || seen.current.u !== u || seen.current.S !== S) seen.current = { u, S, id: top(), at: 0 }
   useEffect(() => {
-    const s = seen.current
-    if (S.day === s.day) { s.id = Math.max(s.id, top()); return } // lo que hace uno mismo ya se confirma abajo
-    const flush = () => {
+    const s = seen.current, flush = () => {
       const L = myAlerts().filter((n) => n.id > s.id)
-      Object.assign(s, { day: S.day, id: Math.max(s.id, top()), at: Date.now() })
-      if (!show || !L.length) return
-      const count = Object.entries(L.reduce((o, n) => ({ ...o, [n.type]: (o[n.type] || 0) + 1 }), {})).sort((a, b) => b[1] - a[1])
-      const made = L.length <= 2 ? L.map((n) => ({ id: n.id, s: alertTone(n), t: ALERTS[n.type], d: ['del', 'ok', 'obs'].includes(n.type) ? n.why : act(n.act).name, act: n.act }))
-        : [{ id: L[0].id, s: L.some((n) => n.type === 'late') ? 'late' : L.some((n) => n.type === 'done') ? 'done' : 'accent', t: `${L.length} novedades`, d: count.slice(0, 4).map(([k, n]) => `${ALERTS[k]}: ${n}`).join('. ') }]
-      setCards((C) => [...made, ...C].slice(0, 3))
-      made.forEach((c) => setTimeout(() => drop(c.id), 6500))
+      if (!L.length) return
+      Object.assign(s, { id: L[0].id, at: Date.now() })
+      if (show) push(L.length <= 2 ? L.map(single) : [{ id: L[0].id, s: worst(L), t: `${L.length} novedades`, d: count(L) }])
     }
     const t = setTimeout(flush, Math.max(0, s.at + EVERY - Date.now()))
     return () => clearTimeout(t)
   }, [v, show])
-  useEffect(() => setCards([]), [u])
+  const remind = () => {
+    const L = myAlerts().filter((n) => !n.read.includes(u))
+    if (show && L.length) push([{ id: 'resumen', s: worst(L), t: L.length === 1 ? 'Tienes 1 alerta sin leer' : `Tienes ${L.length} alertas sin leer`, d: count(L) }])
+  }
+  useEffect(() => { setCards([]); remind() }, [u])
+  useEffect(() => { if (page === 'alertas') remind() }, [page])
   return (
-    <div role="log" aria-label="Avisos recientes" aria-live="polite" className="pointer-events-none fixed top-16 right-3 z-[17] grid w-[min(340px,calc(100vw-24px))] gap-2 transition-[right] duration-300 sm:right-5" style={shift ? { right: shift + 16 } : undefined}>
+    <div role="log" aria-label="Avisos recientes" aria-live="polite" className={`pointer-events-none fixed ${page === 'alertas' ? 'top-40' : 'top-16'} right-3 z-[17] grid w-[min(340px,calc(100vw-24px))] gap-2 transition-[right] duration-300 sm:right-5`} style={shift ? { right: shift + 16 } : undefined}>
       {show && cards.map((c) => (
         <div key={c.id} className="notice pointer-events-auto flex items-start gap-1 rounded-xl border border-line bg-surface p-1.5 shadow-[0_10px_28px_rgb(9_36_66/.2)]">
-          <button className="flex min-w-0 flex-1 items-start gap-3 rounded-lg p-1.5 text-left hover:bg-bg" onClick={() => { drop(c.id); c.act ? open(c.act) : go('alertas') }}><Badge s={c.s} /><span className="min-w-0 text-sm"><b className="block font-semibold">{c.t}</b><span className="line-clamp-3 text-mute wrap-anywhere">{c.d}</span></span></button>
+          <button className="flex min-w-0 flex-1 items-start gap-3 rounded-lg p-1.5 text-left hover:bg-bg" onClick={() => { drop(c.id); if (c.n) { readAlert(c.n); open(c.n.act) } else go('alertas') }}><Badge s={c.s} /><span className="min-w-0 text-sm"><b className="block font-semibold">{c.t}</b><span className="line-clamp-3 text-mute wrap-anywhere">{c.d}</span></span></button>
           <button className="grid size-8 shrink-0 place-items-center rounded-lg text-mute hover:bg-bg" aria-label="Cerrar aviso" onClick={() => drop(c.id)}><X size={16} /></button>
         </div>
       ))}

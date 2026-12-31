@@ -4,7 +4,7 @@ import { PERMS, ROLES } from '../lib/model.js'
 import { S, reset, saveArea, saveUser, setPerm, setRules } from '../lib/engine.js'
 import { fdy } from '../lib/dates.js'
 import { writeXlsx } from '../lib/xlsx.js'
-import { Empty, Field, Multi, Page, Panel, Pick, Tabs, XLSX, download, useUI } from '../ui/kit.jsx'
+import { Empty, Field, NumIn, Multi, Page, Panel, Pick, Tabs, XLSX, download, useUI } from '../ui/kit.jsx'
 import Steps, { Cards, Toggle } from '../ui/Steps.jsx'
 
 const TABS = [['usuarios', 'Usuarios'], ['permisos', 'Permisos'], ['areas', 'Áreas'], ['reglas', 'Reglas de seguimiento'], ['auditoria', 'Auditoría'], ['demo', 'Demostración']]
@@ -63,8 +63,8 @@ function Areas() {
   )
 }
 function Rules() {
-  const { toast } = useUI(), [f, setF] = useState(() => structuredClone(S.rules)), num = (k, l, h, max = 60) => <Field label={l} hint={h}><input type="number" min="1" max={max} className="field w-28 font-normal" value={f[k]} onChange={(e) => setF({ ...f, [k]: Math.max(1, Math.min(max, +e.target.value || 1)) })} /></Field>
-  const list = (k, l, i) => <Field key={l} label={l}><input type="number" min="1" max="90" className="field w-28 font-normal" value={f[k][i]} onChange={(e) => setF({ ...f, [k]: f[k].map((x, j) => (j === i ? Math.max(1, Math.min(90, +e.target.value || 1)) : x)) })} /></Field>
+  const { toast } = useUI(), [f, setF] = useState(() => structuredClone(S.rules)), num = (k, l, h, max = 60) => <Field label={l} hint={h}><NumIn max={max} className="w-28" value={f[k]} onChange={(v) => setF({ ...f, [k]: v })} /></Field>
+  const list = (k, l, i) => <Field key={l} label={l}><NumIn max={90} className="w-28" value={f[k][i]} onChange={(v) => setF({ ...f, [k]: f[k].map((x, j) => (j === i ? v : x)) })} /></Field>
   return (
     <Panel title="Cuándo avisa la plataforma"><form className="grid max-w-[820px] gap-5 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); toast(setRules(f)) }}>
       {num('lead', 'Días finales sin entregable', 'Si faltan estos días o menos y no se presentó el entregable, pasa a “En riesgo”.')}{num('risk', 'Puntos de desvío para “En riesgo”', 'Diferencia entre el avance esperado y el real.', 100)}

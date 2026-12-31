@@ -69,16 +69,26 @@ export function Tabs({ value, onChange, items, label }) {
   )
 }
 export const Field = ({ label, hint, className = '', children }) => <label className={`grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-1.5 text-sm font-medium ${className}`}>{label}{children}{hint && <span className="font-normal text-mute">{hint}</span>}</label>
+/** Número que se puede borrar y volver a escribir; solo avisa cuando el valor es válido. */
+export function NumIn({ value, onChange, min = 1, max = 60, className = '', ...p }) {
+  const [t, setT] = useState(String(value))
+  useEffect(() => { if (+t !== value) setT(String(value)) }, [value])
+  return <input type="number" min={min} max={max} className={`field font-normal ${className}`} value={t} onChange={(e) => { const x = e.target.value, n = Math.round(+x); setT(x); if (x && n >= min && n <= max) onChange(n) }} onBlur={() => setT(String(value))} {...p} />
+}
 /** Botón que abre un panel flotante. No mueve lo que hay alrededor y se ajusta a la pantalla. children: (cerrar) => contenido. */
 export function Pop({ trigger, label, className = 'field', disabled, onOpen, children }) {
   const id = useId(), btn = useRef(null), box = useRef(null), [on, setOn] = useState(false), close = () => box.current?.hidePopover()
-  useLayoutEffect(() => {
-    if (!on) return
+  // Con un clic real, el contenido se crea antes de que el panel se vea: por eso se ubica otra vez al mostrarse.
+  const place = () => {
     const r = btn.current.getBoundingClientRect(), e = box.current, below = innerHeight - r.bottom - 12, above = r.top - 12, up = below < 260 && above > below
     Object.assign(e.style, { minWidth: `${Math.min(Math.max(r.width, 220), innerWidth - 16)}px`, maxHeight: `${Math.min(380, up ? above : below)}px`, top: up ? 'auto' : `${r.bottom + 4}px`, bottom: up ? `${innerHeight - r.top + 4}px` : 'auto' })
     e.style.left = `${Math.max(8, Math.min(r.left, document.documentElement.clientWidth - e.offsetWidth - 8))}px`
     const first = e.querySelector('input[type=search]') || e.querySelector('[aria-selected=true]') || e.querySelector('button, input')
     first?.focus({ preventScroll: true }); if (first?.role === 'option') first.scrollIntoView({ block: 'nearest' })
+  }
+  useLayoutEffect(() => {
+    if (!on) return
+    place()
     const away = (x) => { if (!e.contains(x.target)) close() }
     addEventListener('scroll', away, true); addEventListener('resize', close)
     return () => { removeEventListener('scroll', away, true); removeEventListener('resize', close) }
@@ -93,7 +103,7 @@ export function Pop({ trigger, label, className = 'field', disabled, onOpen, chi
   return (
     <>
       <button ref={btn} type="button" popoverTarget={id} disabled={disabled} aria-label={label} className={`inline-flex min-w-0 items-center justify-between gap-2 text-left disabled:opacity-60 ${className}`} onKeyDown={(e) => { if (e.key === 'ArrowDown') { e.preventDefault(); box.current.showPopover() } }}>{trigger}</button>
-      <div ref={box} id={id} popover="auto" onBeforeToggle={(e) => { const x = e.newState === 'open'; if (x) onOpen?.(); setOn(x) }} onKeyDown={keys} onClick={(e) => { if (!e.target.closest('button, input, label label')) e.preventDefault() }}
+      <div ref={box} id={id} popover="auto" onBeforeToggle={(e) => { const x = e.newState === 'open'; if (x) onOpen?.(); setOn(x) }} onToggle={(e) => { if (e.newState === 'open' && on) place() }} onKeyDown={keys} onClick={(e) => { if (!e.target.closest('button, input, label label')) e.preventDefault() }}
         className="fixed inset-auto m-0 max-w-[min(400px,calc(100vw-16px))] flex-col overflow-hidden rounded-xl border border-line bg-surface p-1.5 text-sm font-normal text-ink shadow-[0_12px_32px_rgb(9_36_66/.18)] open:flex">{on && children(close)}</div>
     </>
   )
@@ -204,7 +214,7 @@ export const isFiltered = (f) => Object.values(f).some(Boolean)
 export function applyFilters(L, f) {
   const q = nrm(f.q)
   return L.filter((a) => (!q || nrm(a.name).includes(q) || nrm(a.own.join(' ')).includes(q) || a.code === f.q) && (!f.area || a.area === f.area) && (!f.who || (f.who === '-' ? !a.own.length : a.own.includes(f.who)))
-    && (!f.st || status(a) === f.st) && (!f.from || (a.en && a.en >= f.from)) && (!f.to || (a.st && a.st <= f.to)))
+    && (!f.st || f.st.split(',').includes(status(a))) && (!f.from || (a.en && a.en >= f.from)) && (!f.to || (a.st && a.st <= f.to)))
 }
 export function Filters({ f, set, L, search = true, extra }) {
   const own = [...new Set(L.flatMap((a) => a.own))].sort()
@@ -213,7 +223,7 @@ export function Filters({ f, set, L, search = true, extra }) {
       {search && <input type="search" className="field min-w-0 flex-1 basis-56" placeholder="Buscar actividad o responsable" aria-label="Buscar" value={f.q} onChange={(e) => set({ q: e.target.value })} />}
       <Pick aria-label="Área" ph="Área" value={f.area} onChange={(e) => set({ area: e.target.value })} items={[['', 'Todas las áreas'], ...S.areas.map((x) => x.name)]} />
       <Pick aria-label="Responsable" ph="Responsable" value={f.who} onChange={(e) => set({ who: e.target.value })} items={[['', 'Todos los responsables'], ...own, ['-', 'Sin asignar']]} />
-      <Pick aria-label="Estado" ph="Estado" value={f.st} onChange={(e) => set({ st: e.target.value })} items={[['', 'Todos los estados'], ...Object.entries(STATUS)]} />
+      <Pick aria-label="Estado" ph="Estado" value={f.st} onChange={(e) => set({ st: e.target.value })} items={[['', 'Todos los estados'], ...Object.entries(STATUS), ...(f.st.includes(',') ? [[f.st, f.st.split(',').map((s) => STATUS[s]).join(' o ')]] : [])]} />
       <Pop label="Fechas" className={`field ${f.from || f.to ? 'border-accent! font-medium' : ''}`} trigger={<><span className="truncate">{f.from && f.to ? `${fd(f.from)} a ${fd(f.to)}` : f.from ? `Desde ${fd(f.from)}` : f.to ? `Hasta ${fd(f.to)}` : 'Fechas'}</span><CalendarDays size={16} aria-hidden className="shrink-0 text-mute" /></>}>{(close) => (
         <div className="grid gap-3 p-2">
           <Field label="Desde"><input type="date" className="field font-normal" max={f.to || undefined} value={f.from} onChange={(e) => set({ from: e.target.value })} /></Field>

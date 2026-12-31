@@ -28,7 +28,7 @@
 
 @layer base {
   :root { color-scheme: only light; }
-  body { @apply bg-bg text-ink font-sans text-[15px] leading-normal; }
+  body { overflow-wrap: break-word; @apply bg-bg text-ink font-sans text-[15px] leading-normal; }
   h1, h2 { font-stretch: 108%; }
   button:not(:disabled), select, summary { cursor: pointer; }
   :focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }

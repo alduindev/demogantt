@@ -5,7 +5,7 @@ import { add, dow, fdl, pd } from '../lib/dates.js'
 import { ActList, Filters, Page, Panel, Tabs, applyFilters, tone, useFilters, useUI } from '../ui/kit.jsx'
 
 export default function Calendario() {
-  const { open } = useUI(), u = me(), [f, set] = useFilters(), [m, setM] = useState(S.day.slice(0, 7)), [sel, setSel] = useState(S.day), [own, setOwn] = useState(u.role === 'res')
+  const { open } = useUI(), u = me(), [f, set] = useFilters(), [month, setM] = useState(''), [picked, setSel] = useState(''), m = month || S.day.slice(0, 7), sel = picked || S.day, [own, setOwn] = useState(u.role === 'res')
   const all = leaves(visible()).filter((a) => a.en), L = applyFilters(all, f).filter((a) => !own || isMine(a, u))
   const by = {}, start = {}
   L.forEach((a) => { (by[a.en] ||= []).push(a); (start[a.st] ||= []).push(a) })
@@ -17,7 +17,7 @@ export default function Calendario() {
       <Filters f={f} set={set} L={all} extra={u.role !== 'vis' && <Tabs label="Alcance" value={own ? 'm' : 't'} onChange={(k) => setOwn(k === 'm')} items={[['t', 'Todas'], ['m', 'Mías']]} />} />
       <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1.9fr)_minmax(0,1fr)]">
         <Panel>
-          <div className="mb-3 flex items-center gap-2"><h2 className="mr-auto text-lg font-semibold first-letter:uppercase">{name}</h2><button className="btn" onClick={() => { setM(S.day.slice(0, 7)); setSel(S.day) }}>Hoy</button><button className="btn px-2.5" aria-label="Mes anterior" onClick={() => go(-1)}><ChevronLeft size={18} /></button><button className="btn px-2.5" aria-label="Mes siguiente" onClick={() => go(1)}><ChevronRight size={18} /></button></div>
+          <div className="mb-3 flex items-center gap-2"><h2 className="mr-auto text-lg font-semibold first-letter:uppercase">{name}</h2><button className="btn" onClick={() => { setM(''); setSel('') }}>Hoy</button><button className="btn px-2.5" aria-label="Mes anterior" onClick={() => go(-1)}><ChevronLeft size={18} /></button><button className="btn px-2.5" aria-label="Mes siguiente" onClick={() => go(1)}><ChevronRight size={18} /></button></div>
           <div className="grid grid-cols-7 text-sm text-mute">{['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'].map((d) => <span key={d} className="pb-1.5 pl-1.5">{d}</span>)}</div>
           <div className="grid grid-cols-7 border-t border-l border-line">{last.map((d) => {
             const A = by[d] || [], out = d.slice(0, 7) !== m

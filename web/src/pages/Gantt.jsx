@@ -21,8 +21,8 @@ function ticks(zoom, from, days) {
   return T
 }
 export default function Gantt({ arg }) {
-  const { open, edit } = useUI(), [f, set] = useFilters({ st: STATUS[arg] ? arg : '' })
-  const [zoom, setZoom] = useState('anio'), [crit, setCrit] = useState(false), [deps, setDeps] = useState(true), [tog, setTog] = useState({})
+  const { open, edit } = useUI(), [f, set] = useFilters({ st: arg?.split(',').every((s) => STATUS[s]) ? arg : '' })
+  const [zoom, setZoom] = useState('anio'), [crit, setCrit] = useState(arg === 'criticas'), [deps, setDeps] = useState(true), [tog, setTog] = useState({})
   const box = useRef(null), [room, setRoom] = useState(700), all = visible(), slack = slackMap()
   let L = applyFilters(all, f)
   if (crit) L = L.filter((a) => isCritical(a, slack))

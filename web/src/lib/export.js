@@ -44,7 +44,7 @@ export function build(kind, L) {
     add2('Resumen', [kind === 'area' ? 'Área' : 'Responsable', ...GROUP], G.map(groupRow))
     G.forEach((g) => add2(g.k, ACT, g.A.map(actRow)))
   } else if (kind === 'retrasos') {
-    add2('Vencidas, observadas y en riesgo', ['Actividad', 'Responsable', 'Estado', 'Vencía o vence', 'Días de retraso', 'Real %', 'Plan %', 'Motivo registrado'], attention(L).map((a) => { const d = why(a); return [a.name, who(a), STATUS[status(a)], a.en, a.en < S.day ? diff(a.en, S.day) : 0, P(a.prog), P(expected(a)), d ? d.why || d.inc : 'Sin motivo registrado'] }))
+    add2('Vencidas, observadas y en riesgo', ['Actividad', 'Responsable', 'Estado', 'Vencía o vence', 'Días de retraso', 'Real %', 'Plan %', 'Motivo registrado'], attention(L).map((a) => { const d = why(a); return [a.name, who(a), STATUS[status(a)], a.en, a.en && a.en < S.day ? diff(a.en, S.day) : 0, P(a.prog), P(expected(a)), d ? d.why || d.inc : 'Sin motivo registrado'] }))
     add2('Incidencias y bloqueos abiertos', ['Fecha', 'Actividad', 'Tipo', 'Descripción', 'Reportó'], openIncs(L).map((d) => [d.d, act(d.act).name, d.kind, d.inc, d.by]))
     add2('Ampliaciones de plazo', ['Actividad', 'Pidió', 'De', 'A', 'Motivo', 'Decisión'], S.exts.filter((e) => L.some((a) => a.id === e.act)).map((e) => [act(e.act).name, e.by, e.from, e.en, e.why, { ok: 'Aprobada', no: 'Rechazada' }[e.st] || 'Por decidir']))
   } else if (kind === 'gantt') {

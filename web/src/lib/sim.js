@@ -1,8 +1,9 @@
 // Simulación de un día de trabajo: avances, incidencias, entregas y revisiones.
-// No toca lo que el usuario actualiza a mano (campo `man`).
+// Los demás siguen con lo que uno ingresa (campo `man`): lo trabajan, lo revisan y contestan.
+// Solo se queda quieto lo que le toca a la persona conectada.
 import { add, diff } from './dates.js'
 import { OPEN } from './model.js'
-import { S, act, addDel, askExtension, bossOf, expected, isActive, kids, logDaily, outOk, paused, project, resolve, sampleName, settleExt, status, lastDel } from './engine.js'
+import { S, act, alert, can, canJudge, hist, me, addDel, askExtension, bossOf, expected, isActive, kids, logDaily, outOk, paused, project, resolve, sampleName, settleExt, status, lastDel } from './engine.js'
 
 function rnd() {
   S.r = (S.r + 0x6d2b79f5) | 0
@@ -28,8 +29,10 @@ function review(d) {
     resolve(d, 'ok', '', by, true)
   } else resolve(d, rnd() < 0.8 ? 'obs' : 'rej', pick(FAULTS), by, true)
 }
-const undated = (a) => !a.st && !a.man && !a.done && a.prog > 0 && status(a) === 'nodate' // sin fecha en el Gantt, pero ya empezadas
-const open = (a) => undated(a) || (!a.man && !a.done && !kids(a).length && ['pro', 'risk'].includes(status(a)) && diff(S.day, a.en) > S.rules.lead)
+/** Lo que la persona conectada ya tomó en sus manos, o lo creado a mano que nadie tiene a cargo. */
+const hers = (a) => a.man && (!a.own.length || a.own.includes(me()?.name))
+const undated = (a) => !a.st && !hers(a) && !a.done && a.prog > 0 && status(a) === 'nodate' // sin fecha en el Gantt, pero ya empezadas
+const open = (a) => undated(a) || (!hers(a) && !a.done && !kids(a).length && ['pro', 'risk'].includes(status(a)) && diff(S.day, a.en) > S.rules.lead)
 const teams = () => [...S.users.filter((u) => u.on && u.role === 'res').slice(0, 4).map((u) => (a) => a.own.includes(u.name)), ...S.areas.map((x) => (a) => a.area === x.name)]
 /** La más avanzada de un equipo, sin dejar a ningún equipo sin actividades abiertas. */
 function ready(own, T) {
@@ -37,19 +40,38 @@ function ready(own, T) {
   return L.filter((a) => own(a) && T.every((g) => !g(a) || L.filter(g).length > 1)).sort((a, b) => b.prog - a.prog)[0]
 }
 
+/** Contestan los pedidos de avance y los comentarios de los días anteriores. */
+function answers(t) {
+  const I = me()?.name
+  for (const a of S.acts) if (a.ask && a.ask.d < t && a.own.length && !a.own.includes(I) && !a.done && !kids(a).length && rnd() < 0.6) {
+    const s = status(a), said = s === 'rev' ? 'Ya está presentado; espero la revisión.' : s === 'pend' ? 'Todavía no empieza según el cronograma.' : pick(DONE)
+    a.off = ''
+    logDaily(a, { prog: ['rev', 'pend'].includes(s) ? a.prog : Math.min(95, a.prog + 3 + rnd() * 5), done: said, next: pick(NEXT) }, a.own[0], true)
+  }
+  for (const d of S.dels) if (d.ask && d.ask.d < t && rnd() < 0.5) {
+    const a = act(d.act), by = a.own.includes(d.ask.by) ? bossOf(a) : a.own[0]
+    if (by && by !== I && by !== d.ask.by) { const say = a.own.includes(d.ask.by) ? 'Gracias, lo tomo en cuenta en la revisión.' : 'Recibido, lo reviso y te confirmo.'; d.com.push({ by, d: t, t: say }); alert('com', a, [d.ask.by], `${by} contestó en “${d.name}”: ${say}`) }
+    d.ask = null
+  }
+}
+
 export function step() {
   const t = S.day, shown = S.zero || S.day > OPEN
-  for (const d of S.dels.filter((d) => d.st === 'rev' && !d.man && d.d < t)) if (rnd() < 0.15) review(d)
-  for (const e of S.exts.filter((e) => !e.st && !e.man && e.d < t)) if (rnd() < 0.15) settleExt(e, rnd() < 0.7, '', project(act(e.act).p).coord || 'Sistema', true)
-  for (const d of S.daily) if (d.kind && !d.fixed && d.d < t && !act(d.act).man && rnd() < 0.12) d.fixed = t
+  for (const d of S.dels.filter((d) => d.st === 'rev' && d.d < t && !(d.man && me()?.role !== 'sup' && canJudge(act(d.act))))) if (rnd() < (d.man ? 0.35 : 0.15)) review(d)
+  for (const e of S.exts.filter((e) => !e.st && e.d < t && !act(e.act).done && !(e.man && me()?.role !== 'sup' && can('extend')))) if (rnd() < (e.man ? 0.35 : 0.15)) settleExt(e, rnd() < 0.7, '', project(act(e.act).p).coord || 'Sistema', true)
+  for (const d of S.daily) if (d.kind && !d.fixed && d.d < t && rnd() < (d.man ? 0.3 : 0.12)) {
+    d.fixed = t
+    if (d.man) { const a = act(d.act), by = project(a.p).coord || bossOf(a); hist(a, `Ayudó a resolver: ${d.inc}`, by); alert('fix', a, [d.by], `${by} ayudó a resolver: ${d.inc}`) }
+  }
+  answers(t)
   let logs = 0
   for (const a of S.acts) {
-    if (S.zero && !a.st && !a.man && !a.done && !a.prog && a.own.length && rnd() < 0.004) { a.prog = 5; a.upd = t } // empieza aunque el Gantt no le puso fecha
+    if (S.zero && !a.st && !hers(a) && !a.done && !a.prog && a.own.length && rnd() < 0.004) { a.prog = 5; a.upd = t } // empieza aunque el Gantt no le puso fecha
     else if (undated(a)) { a.prog = Math.min(95, a.prog + Math.round(rnd() * 3)); a.upd = t }
-    else if (!a.st && !a.man && !a.done && status(a) === 'obs' && rnd() < 0.2) deliver(a)
+    else if (!a.st && !hers(a) && !a.done && status(a) === 'obs' && rnd() < 0.2) deliver(a)
   }
   for (const a of S.acts) {
-    if (a.man || !isActive(a) || kids(a).length) continue
+    if (hers(a) || !isActive(a) || kids(a).length) continue
     const s = status(a), redo = s === 'obs' || a.out.some((o) => ['obs', 'rej'].includes(lastDel(a, o.id)?.st))
     if (s === 'rev' || (!redo && paused(a, t))) continue
     if (a.off > t) continue // dejó de reportar unos días

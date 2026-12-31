@@ -4,7 +4,7 @@ import { S, can, canSee, importActs, project, projects, saveProject, setProject,
 import { riskLevel } from '../lib/analysis.js'
 import { add, fd, fdy, pct, plural } from '../lib/dates.js'
 import { readGantt, readXlsx, writeXlsx } from '../lib/xlsx.js'
-import { Bar, Chip, Empty, Field, Page, Panel, Pick, XLSX, download, useUI } from '../ui/kit.jsx'
+import { Bar, Chip, Empty, Field, NumIn, Page, Panel, Pick, XLSX, download, useUI } from '../ui/kit.jsx'
 import Steps, { Cards, Toggle } from '../ui/Steps.jsx'
 
 const template = () => download(writeXlsx([{ name: 'Gantt', head: ['Código', 'Actividad', 'Área', 'Responsable', 'Supervisor', 'Prioridad', 'Inicio', 'Fin', 'Avance %', 'Predecesoras', 'Actividad padre', 'Confidencial'], rows: [
@@ -78,7 +78,7 @@ function Import({ pid, onClose }) {
       </label>
       {err && <p role="alert" className="font-medium text-late">{err}</p>}
       {book && <div className="grid gap-5 sm:grid-cols-2"><Field label="Hoja" hint={plural(found, 'actividad encontrada', 'actividades encontradas')}><Pick value={i} onChange={(e) => { setI(+e.target.value); if (to === 'new') setName(book[+e.target.value].name) }} items={book.map((s, n) => [n, s.name])} /></Field>
-        {g?.kind === 'pintado' && <Field label="Año del primer diciembre" hint="El Gantt pintado no indica el año."><input type="number" min="2020" max="2050" className="field font-normal" value={year} onChange={(e) => setYear(+e.target.value || 2026)} /></Field>}</div>}
+        {g?.kind === 'pintado' && <Field label="Año del primer diciembre" hint="El Gantt pintado no indica el año."><NumIn min={2020} max={2050} value={year} onChange={setYear} /></Field>}</div>}
     </> },
     { t: 'El destino', q: '¿Dónde las guardamos?', check: () => (to === 'new' && !name.trim() ? 'Escribe el nombre del proyecto.' : ''), sum: [['Proyecto', dest], ['Tipo', to === 'new' ? 'Proyecto nuevo' : 'Se agregan a las que ya tiene'], ['Sin fecha', String(found - dated.length)]], body: <>
       <Cards label="Destino" value={String(to)} onChange={setTo} items={[['new', 'Proyecto nuevo', 'Se crea con las fechas del Excel.'], ...projects().map((p) => [String(p.id), p.name, 'Se agregan a las que ya tiene; no reemplazan ninguna.'])]} />

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { Component, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { Bell, Bot, CalendarDays, ChartGantt, ChevronsUpDown, ClipboardCheck, FileBarChart, FileText, FolderKanban, House, ListChecks, LogOut, Menu, Settings, X } from 'lucide-react'
 import { ROLES } from './lib/model.js'
 import { S, act, can, canSee, getVersion, login, logout, me, myAlerts, projects, setProject, storageFull, subscribe } from './lib/engine.js'
@@ -34,7 +34,7 @@ export default function App() {
   const [msg, setMsg] = useState(''), [menu, setMenu] = useState(false), [live, setLive] = useState(false)
   const timer = useRef(), last = useRef(), [show, setShow] = useShow()
   const ui = useMemo(() => ({
-    open: (id, tab) => setDetail(id ? { id, tab } : null),
+    open: (id, tab) => location.hash !== `#actividad?${id}` && setDetail(id ? { id, tab, k: tab ? Date.now() : 0 } : null),
     go: (r) => (location.hash = r),
     edit: (id, preset) => setForm({ id, preset }),
     confirm: (text, action, fn) => setAsk({ text, action, fn }),
@@ -45,10 +45,11 @@ export default function App() {
   useEffect(() => { setMenu(false); setForm(null); scrollTo(0, 0); if (last.current !== 'act') setDetail(null); last.current = page }, [hash])
   // Enlace directo a una actividad, como el que llevan los avisos: #act?12
   useEffect(() => { if (u && page === 'act') { const a = act(+arg); if (a && canSee(a)) { if (S.cur && S.cur !== a.p) setProject(a.p); setDetail({ id: a.id }) } else ui.toast('No tienes acceso a esa actividad o ya no existe.'); location.replace('#gantt') } }, [hash, u?.id])
+  useEffect(() => { if (u && page === 'actividad' && !(act(+arg) && canSee(act(+arg)))) { ui.toast('No tienes acceso a esa actividad o ya no existe.'); location.replace('#inicio') } }, [hash, u?.id])
   if (!u) return <Login />
 
   const leave = () => { setDetail(null); setForm(null); setLive(false); location.hash = '' }
-  const nav = NAV.filter((n) => !n[4] || n[4]()), cur = nav.find((n) => n[0] === page) || nav[0], Current = cur[3]
+  const nav = NAV.filter((n) => !n[4] || n[4]()), own = page === 'actividad' && act(+arg), full = own && canSee(own) ? own : null, cur = nav.find((n) => n[0] === (full ? 'gantt' : page)) || nav[0], Current = cur[3]
   const unread = myAlerts().filter((n) => !n.read.includes(u.id)).length, P = projects(), shown = detail && act(detail.id) && canSee(act(detail.id)), docked = shown && !form && innerWidth >= 1024
   return (
     <UI.Provider value={ui}>
@@ -84,12 +85,12 @@ export default function App() {
             <Inbox show={show} setShow={setShow} />
           </header>
           {storageFull && <p role="alert" className="bg-gold px-4 py-2 text-sm font-medium text-navy sm:px-6">El navegador no tiene espacio para guardar más. Lo último que hiciste se perderá al cerrar la página.</p>}
-          <main className="mx-auto max-w-[1400px] p-4 pb-24 sm:p-6 sm:pb-24"><div key={`${hash}-${u.id}-${S.cur}`} className="screen"><Current arg={arg} /></div><div id="view" /></main>
+          <main className="mx-auto max-w-[1400px] p-4 pb-24 sm:p-6 sm:pb-24"><div key={`${hash}-${u.id}-${S.cur}`} className="screen"><Safe>{full ? <Detail full id={full.id} onClose={() => (history.length > 1 ? history.back() : ui.go('gantt'))} /> : <Current arg={arg} />}</Safe></div><div id="view" /></main>
         </div>
       </div>
-      <Notices show={show} shift={docked ? DOCK : 0} />
+      <Notices show={show} page={cur[0]} shift={docked ? DOCK : 0} />
       <Simulator shift={docked ? DOCK : 0} live={live} setLive={setLive} toast={ui.toast} confirm={ui.confirm} />
-      {shown && <Detail key={detail.id} id={detail.id} tab={detail.tab} onClose={() => setDetail((d) => (d === detail ? null : d))} />}
+      {shown && <Detail key={`${detail.id}-${detail.k || 0}`} id={detail.id} tab={detail.tab} onClose={() => setDetail((d) => (d === detail ? null : d))} />}
       {form && <ActForm id={form.id} preset={form.preset} onClose={() => setForm(null)} />}
       {ask && <Modal title={ask.action} onClose={() => setAsk(null)}>{(close) => <><p>{ask.text}</p><div className="mt-5 flex gap-2"><button className="btn border-late bg-late text-white hover:border-late hover:brightness-110" onClick={() => { close(); ask.fn() }}>{ask.action}</button><button className="btn" autoFocus onClick={close}>Cancelar</button></div></>}</Modal>}
       <div role="status" popover="manual" ref={(e) => { if (e) msg ? (e.hidePopover(), e.showPopover()) : e.hidePopover() }} className="fixed inset-auto bottom-5 left-1/2 m-0 max-w-[90vw] -translate-x-1/2 rounded-lg lg:left-[256px] lg:max-w-[440px] lg:translate-x-0 border-l-4 border-gold bg-navy px-4 py-3 text-sm font-medium text-white shadow-lg">{msg}</div>
@@ -103,6 +104,12 @@ const ABOUT = [
   [Bell, 'Avisa a tiempo', 'Alerta antes de cada vencimiento y cuando algo se retrasa.'],
   [ClipboardCheck, 'Da seguimiento', 'Registra avances, revisa entregables y muestra cómo va el evento.'],
 ]
+/** Si una pantalla falla, el resto sigue funcionando y se puede continuar. */
+class Safe extends Component {
+  state = { bad: false }
+  static getDerivedStateFromError() { return { bad: true } }
+  render() { return this.state.bad ? <div className="panel"><h1 className="text-xl font-bold">No se pudo mostrar esta pantalla</h1><p className="mt-1 mb-4">Tus datos están guardados. Vuelve a intentarlo o entra a otra sección del menú.</p><button className="btn btn-main" onClick={() => this.setState({ bad: false })}>Volver a intentar</button></div> : this.props.children }
+}
 function Login() {
   const U = S.users.filter((u) => u.on), main = U.filter((u) => u.role !== 'res' || U.filter((x) => x.role === 'res').indexOf(u) < 2), more = U.filter((u) => !main.includes(u))
   return (

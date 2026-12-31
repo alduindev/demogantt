@@ -184,3 +184,40 @@ test('seis meses de simulación no rompen nada y caben en el navegador', () => {
   fresh('Administrador'); E.advance(180)
   assert.ok(E.S.acts.every((a) => STATUS[E.status(a)] && a.prog >= 0 && a.prog <= 100)); assert.ok(JSON.stringify(E.S).length < 2e6)
 })
+test('ningún reporte muestra NaN ni undefined, tampoco con actividades sin fecha', () => {
+  fresh('Administrador')
+  for (const k of Object.keys(R.REPORTS)) for (const s of R.build(k, E.visible()).sections) for (const r of s.rows) for (const v of r) assert.ok(v !== undefined && !Number.isNaN(v) && !/NaN|undefined/.test(v), `${k}, ${s.title}: ${r[0]}`)
+})
+test('quien solo tiene un proyecto entra a ese proyecto, no a uno ajeno', () => {
+  fresh('Administrador'); const old = E.S.cur
+  const p = E.saveProject(null, { name: 'Otra feria', desc: '', st: OPEN, en: add(OPEN, 60), event: '', coord: '' })
+  E.saveUser(null, { name: 'Solo Otra', mail: '', role: 'vis', area: '', on: true, pr: [p.id] })
+  E.setProject(old); as('Solo Otra'); assert.equal(E.S.cur, p.id)
+})
+test('una ampliación pendiente deja de contar cuando la actividad ya se cumplió', () => {
+  fresh('Administrador'); const a = make({ own: ['Marketing'] })
+  E.askExtension(a, add(a.en, 5), 'Falta un dato'); assert.equal(E.pendingExts().filter((e) => e.act === a.id).length, 1)
+  E.submit(a, a.out[0], { kind: 'file', name: 'x.pdf' }); assert.equal(a.prog, 100, 'con todo presentado el avance es 100')
+  E.judge(E.lastDel(a, 1), 'ok'); assert.ok(a.done); const en = a.en
+  assert.equal(E.pendingExts().filter((e) => e.act === a.id).length, 0)
+  E.settleExt(E.S.exts.find((e) => e.act === a.id), true, ''); assert.equal(a.en, en)
+})
+test('reiniciar olvida los archivos subidos, para no mezclarlos con otros', async () => {
+  const { uploads } = await import('./lib/sample.js'); fresh('Administrador'); const a = make()
+  E.submit(a, a.out[0], { kind: 'file', name: 'x.pdf', file: {} }); assert.equal(uploads.size, 1)
+  E.reset(); assert.equal(uploads.size, 0)
+})
+test('los demás responden a lo que uno ingresa', () => {
+  fresh('Administrador')
+  const a = make({ own: ['Turin'], area: 'Operaciones', sec: 'Operaciones', sup: 'Coordinación de ferias' }); E.advance(45)
+  assert.ok(a.done, 'una actividad creada a mano la trabaja su responsable y la aprueba gerencia'); assert.ok(E.S.hist.some((h) => h.act === a.id && h.user === 'Turin'))
+  const b = make({ st: E.S.day, en: add(E.S.day, 60) }); E.askUpdate(b); E.advance(5)
+  assert.ok(E.S.alerts.some((n) => n.act === b.id && n.type === 'upd' && n.to.includes('Administrador')), 'responde al pedido de avance')
+  as('Marketing'); const c = E.S.acts.find((x) => x.own.includes('Marketing') && !x.done && !E.kids(x).length && x.id === b.id)
+  E.saveDaily(c, { prog: 40, done: 'x', todo: '', kind: 'Bloqueo', inc: 'Falta la firma', why: '', next: '', evid: '' }); E.advance(12)
+  assert.equal(c.prog, 40, 'lo que lleva la persona conectada no se mueve solo'); assert.ok(!E.blocked(c), 'alguien ayuda a resolver el bloqueo')
+  E.submit(c, c.out[0], { kind: 'file', name: 'x.pdf' }); const d = E.lastDel(c, 1); E.comment(d, '¿Está bien así?'); E.advance(15)
+  assert.notEqual(d.st, 'rev', 'gerencia revisa lo presentado'); assert.ok(d.com.some((x) => x.by !== 'Marketing'), 'y contesta el comentario')
+  as('Gerencia General'); const e = make2(); E.advance(10); assert.equal(e.st, 'rev', 'lo que espera a la persona conectada se queda esperando')
+})
+const make2 = () => { as('Administrador'); const a = make({ own: ['Turin'], area: 'Operaciones', sec: 'Operaciones', st: E.S.day, en: add(E.S.day, 40) }); const d = (E.submit(a, a.out[0], { kind: 'file', name: 'y.pdf' }), E.lastDel(a, 1)); as('Gerencia General'); return d }
