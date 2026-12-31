@@ -1,23 +1,33 @@
-import { useState } from 'react'
-import { ExternalLink, Upload } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { Download, ExternalLink, Eye, Upload } from 'lucide-react'
 import { DSTATUS, DTONE, MODES } from '../lib/model.js'
 import { S, act, canJudge, canReceive, canReg, comment, delsOf, judge, lastDel, outOk, receive, sampleName, submit } from '../lib/engine.js'
 import { fd, fdy } from '../lib/dates.js'
-import { Chip, Field, fileInfo, useUI } from './kit.jsx'
+import { isDemo, sizeOf, uploads } from '../lib/sample.js'
+import { Bar, Chip, Field, download, fileInfo, useUI } from './kit.jsx'
+import File, { FileBadge } from './File.jsx'
 
 /** Presentar una versión: archivo, enlace o material físico. */
 export function Submit({ a, o }) {
   const { toast } = useUI(), phys = o.mode === 'fis'
   const [url, setUrl] = useState(''), [name, setName] = useState('')
+  const [up, setUp] = useState(null), [over, setOver] = useState(false)
   const last = lastDel(a, o.id)
+  // La subida avanza a la vista. En esta etapa el archivo no sale del navegador.
+  useEffect(() => {
+    if (!up) return
+    const t = setTimeout(() => { if (up.p >= 100) { setUp(null); toast(submit(a, o, up.f)) } else setUp({ ...up, p: Math.min(100, up.p + 6 + Math.random() * 16) }) }, up.p >= 100 ? 350 : 110)
+    return () => clearTimeout(t)
+  }, [up])
   if (!canReg(a) || outOk(a, o)) return null
   if (last?.st === 'rev') return <p className="text-sm text-mute">La versión {last.v} espera revisión.</p>
-  const send = (f) => toast(submit(a, o, f))
+  const send = (f) => toast(submit(a, o, f)), start = (f) => setUp({ f, p: 0 }), take = async (x) => { if (x) start({ kind: 'file', ...(await fileInfo(x)), file: x }) }
+  if (up) return <div className="flex items-center gap-3 rounded-lg border border-line p-3" role="status"><FileBadge name={up.f.name} /><div className="min-w-0 flex-1"><p className="truncate font-medium">{up.f.name}</p><p className="mb-1.5 flex justify-between text-sm text-mute"><span>{up.p < 100 ? `Subiendo ${sizeOf((up.f.size * up.p) / 100)} de ${sizeOf(up.f.size)}` : 'Listo, enviando a revisión'}</span><span className="tabular-nums">{Math.round(up.p)}%</span></p><Bar value={up.p} label={`Subida ${Math.round(up.p)}%`} /></div><button className="btn min-h-9" onClick={() => setUp(null)}>Cancelar</button></div>
   return (
     <div className="grid gap-2">
-      {!phys && <div className="flex flex-wrap gap-2">
-        <label className="btn btn-main cursor-pointer focus-within:outline-2"><Upload size={16} /> {last ? 'Subir nueva versión' : 'Subir archivo'}<input type="file" className="sr-only" onChange={async (e) => { const x = e.target.files[0]; e.target.value = ''; if (x) send({ kind: 'file', ...(await fileInfo(x)) }) }} /></label>
-        <button className="btn" onClick={() => send({ kind: 'file', name: sampleName(a, o), size: 120000 })}>Usar archivo de ejemplo</button>
+      {!phys && <div className={`flex flex-wrap items-center gap-2 rounded-lg border-2 border-dashed p-3 transition-colors ${over ? 'border-accent bg-accent/10' : 'border-line'}`} onDragOver={(e) => { e.preventDefault(); setOver(true) }} onDragLeave={() => setOver(false)} onDrop={(e) => { e.preventDefault(); setOver(false); take(e.dataTransfer.files[0]) }}>
+        <label className="btn btn-main cursor-pointer focus-within:outline-2"><Upload size={16} /> {last ? 'Subir nueva versión' : 'Subir archivo'}<input type="file" className="sr-only" onChange={(e) => { const x = e.target.files[0]; e.target.value = ''; take(x) }} /></label>
+        <button className="btn" onClick={() => start({ kind: 'file', demo: true, name: sampleName(a, o), size: 180000 + ((a.id * 7919) % 2400000) })}>Usar archivo de ejemplo</button><span className="text-sm text-mute max-sm:hidden">o arrastra uno aquí</span>
       </div>}
       {!phys && <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); send({ kind: 'link', name: url, url }); setUrl('') }}><input type="url" className="field min-w-0 flex-1" placeholder="O pega un enlace: https://" aria-label="Enlace del entregable" value={url} onChange={(e) => setUrl(e.target.value)} /><button className="btn" disabled={!url}>Agregar enlace</button></form>}
       {phys && <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); send({ kind: 'phys', name }); setName('') }}><input className="field min-w-0 flex-1" placeholder="Qué entregas: 500 brochures impresos" aria-label="Material entregado" value={name} onChange={(e) => setName(e.target.value)} /><button className="btn btn-main" disabled={!name.trim()}>Registrar entrega</button></form>}
@@ -42,27 +52,32 @@ function Reception({ d, close }) {
 /** Una versión presentada, con su revisión, recepción y comentarios. */
 export function Version({ d, head }) {
   const { toast } = useUI(), a = act(d.act), o = a.out.find((x) => x.id === d.out)
-  const [mode, setMode] = useState(''), [txt, setTxt] = useState('')
+  const [mode, setMode] = useState(''), [view, setView] = useState(false), [txt, setTxt] = useState('')
   const physical = ['fis', 'mix'].includes(o?.mode), newest = lastDel(a, d.out) === d
   const send = () => { const m = mode === 'com' ? comment(d, txt) : judge(d, mode, txt); toast(m); if (m && !/^Escribe/.test(m)) { setMode(''); setTxt('') } }
   return (
     <div className="py-3">
       <div className="flex items-start gap-3">
+        {d.kind === 'file' && !d.img && <FileBadge name={d.name} />}
         {d.img && <img src={d.img} alt="" className="size-14 shrink-0 rounded-md object-cover" />}
         <div className="min-w-0 flex-1">
           {head}
           {d.kind === 'link' ? <a href={d.url} target="_blank" rel="noopener noreferrer" className="font-medium break-all text-accent underline-offset-2 hover:underline">{d.name} <ExternalLink size={14} className="inline" /></a> : <p className="font-medium break-words">{d.name}</p>}
-          <p className="text-sm text-mute">Versión {d.v}. Presentó {d.by} el {fd(d.d)}{d.j ? `. Revisó ${d.j.by} el ${fd(d.j.d)}` : ''}</p>
+          <p className="text-sm text-mute">Versión {d.v}{d.size ? `, ${sizeOf(d.size)}` : ''}. Presentó {d.by} el {fd(d.d)}{d.j ? `. Revisó ${d.j.by} el ${fd(d.j.d)}` : ''}</p>
           {d.phys && <p className="mt-1 flex items-center gap-2 text-sm">{d.phys.img && <img src={d.phys.img} alt="Evidencia de la recepción" className="size-14 rounded-md object-cover" />}Recibió {d.phys.by} el {fdy(d.phys.d)}, {d.phys.ok ? 'conforme' : 'no conforme'}{d.phys.note && `. ${d.phys.note}`}</p>}
           {d.com.length > 0 && <ul className="mt-2 grid gap-1 border-l-2 border-line pl-3 text-sm">{d.com.map((c, i) => <li key={i}><b className="font-semibold">{c.by}</b>: {c.t} <span className="text-mute">{fd(c.d)}</span></li>)}</ul>}
         </div>
         <Chip s={DTONE[d.st]}>{DSTATUS[d.st]}</Chip>
       </div>
-      {newest && <div className="mt-2 flex flex-wrap gap-2">
+      {(isDemo(d) || uploads.has(d.id) || newest) && <div className="mt-2 flex flex-wrap gap-2">
+        {isDemo(d) && <button className="btn min-h-9" aria-expanded={view} onClick={() => setView(!view)}><Eye size={16} /> {view ? 'Ocultar archivo' : 'Ver archivo'}</button>}
+        {uploads.has(d.id) && <button className="btn min-h-9" onClick={() => download(uploads.get(d.id), d.name, uploads.get(d.id).type)}><Download size={16} /> Descargar</button>}
+        {newest && <>
         {physical && !d.phys?.ok && canReceive(a) && <button className="btn min-h-9" onClick={() => setMode('rec')}>Registrar recepción</button>}
         {d.st === 'rev' && canJudge(a) && <><button className="btn btn-main min-h-9" onClick={() => toast(judge(d, 'ok'))}>Aprobar</button><button className="btn min-h-9" onClick={() => setMode('obs')}>Observar</button><button className="btn min-h-9" onClick={() => setMode('rej')}>Rechazar</button></>}
-        {(canReg(a) || canReceive(a)) && <button className="btn min-h-9" onClick={() => setMode('com')}>Comentar</button>}
+        {(canReg(a) || canReceive(a)) && <button className="btn min-h-9" onClick={() => setMode('com')}>Comentar</button>}</>}
       </div>}
+      {view && <File d={d} />}
       {mode === 'rec' && <Reception d={d} close={() => setMode('')} />}
       {mode && mode !== 'rec' && <form className="mt-2 grid gap-2" onSubmit={(e) => { e.preventDefault(); send() }}>
         <textarea rows="2" autoFocus className="field-area" aria-label="Texto" placeholder={{ com: 'Escribe un comentario', obs: 'Qué debe corregirse', rej: 'Por qué se rechaza' }[mode]} value={txt} onChange={(e) => setTxt(e.target.value)} />

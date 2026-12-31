@@ -4,7 +4,8 @@ import { PRIO } from '../lib/model.js'
 import { S, act, askExtension, askUpdate, can, canReg, canSee, delsOf, expected, fixInc, kids, lag, missing, nexts, outOk, paused, project, progress, riskWhy, saveDaily, settleExt, status } from '../lib/engine.js'
 import { impact, isCritical, slackMap } from '../lib/analysis.js'
 import { diff, fd, fdy, pct, plural } from '../lib/dates.js'
-import { Bar, Chip, Choice, Empty, Field, Modal, Tabs, useUI } from './kit.jsx'
+import { Bar, Chip, Empty, Field, Dock, Tabs, useUI } from './kit.jsx'
+import Steps, { Cards } from './Steps.jsx'
 import { Outs } from './Deliver.jsx'
 
 function situation(a, s) {
@@ -21,19 +22,25 @@ function situation(a, s) {
 
 export function DailyForm({ a, onDone }) {
   const { toast } = useUI()
-  const [f, setF] = useState({ prog: Math.round(a.prog / 5) * 5, done: '', todo: '', kind: '', inc: '', why: '', next: '', evid: '' })
+  const [f, setF] = useState({ prog: Math.round(a.prog / 5) * 5, done: '', todo: '', kind: '', inc: '', why: '', next: '', evid: '' }), [turn, setTurn] = useState(0)
   const set = (p) => setF({ ...f, ...p }), T = (k, l, ph) => <Field label={l}><textarea rows="2" className="field-area font-normal" placeholder={ph} value={f[k]} onChange={(e) => set({ [k]: e.target.value })} /></Field>
-  return (
-    <form className="grid gap-3 rounded-lg bg-bg p-4" onSubmit={(e) => { e.preventDefault(); const m = saveDaily(a, f); toast(m); if (/guardado/.test(m)) { set({ done: '', todo: '', kind: '', inc: '', why: '', next: '', evid: '' }); onDone?.() } }}>
-      <Field label={`Avance: ${f.prog}%`}><input type="range" min="0" max="100" step="5" value={f.prog} onChange={(e) => set({ prog: +e.target.value })} className="accent-(--color-accent)" /></Field>
-      <div className="grid gap-3 sm:grid-cols-2">{T('done', 'Qué se hizo', 'Actividades realizadas')}{T('todo', 'Qué falta', 'Actividades pendientes')}</div>
-      <Choice label="¿Hubo una dificultad?" value={f.kind} onChange={(kind) => set({ kind })} items={[['', 'No'], ['Incidencia', 'Una incidencia'], ['Bloqueo', 'Un bloqueo']]} />
+  const steps = [
+    { t: 'Avance', q: '¿Cómo va la actividad?', body: <>
+      <div><p className="mb-1 text-3xl font-bold text-accent tabular-nums">{f.prog}%</p><input type="range" aria-label="Avance" min="0" max="100" step="5" value={f.prog} onChange={(e) => set({ prog: +e.target.value })} className="w-full accent-(--color-accent)" /><div className="mt-2 flex flex-wrap gap-1.5">{[25, 50, 75, 100].map((n) => <button key={n} type="button" aria-pressed={f.prog === n} className="btn min-h-9 aria-pressed:border-navy aria-pressed:bg-navy aria-pressed:text-white" onClick={() => set({ prog: n })}>{n}%</button>)}</div></div>
+      {T('done', '¿Qué se hizo hoy?', 'Por ejemplo: se recibieron dos cotizaciones')}
+    </> },
+    { t: 'Dificultades', q: '¿Hubo alguna dificultad?', check: () => (f.kind && !f.inc.trim() ? 'Describe la incidencia o el bloqueo.' : ''), body: <>
+      <Cards label="Elige una opción" value={f.kind} onChange={(kind) => set({ kind })} items={[['', 'Todo va bien'], ['Incidencia', 'Una incidencia', 'Hay un problema, pero se puede seguir.'], ['Bloqueo', 'Un bloqueo', 'No se puede seguir sin ayuda.']]} />
       {f.kind && T('inc', `Describe ${f.kind === 'Bloqueo' ? 'el bloqueo' : 'la incidencia'}`)}
       {(f.kind || ['late', 'risk'].includes(status(a))) && T('why', 'Motivo del retraso', 'Opcional')}
-      <div className="grid gap-3 sm:grid-cols-2">{T('next', 'Próxima acción')}<Field label="Evidencia" hint={f.evid}><input type="file" className="text-sm font-normal" onChange={(e) => set({ evid: e.target.files[0]?.name || '' })} /></Field></div>
-      <button className="btn btn-main justify-self-start">Guardar avance</button>
-    </form>
-  )
+    </> },
+    { t: 'Qué sigue', q: '¿Qué sigue ahora?', d: 'Todo este paso es opcional.', body: <>
+      {T('todo', '¿Qué falta?')}{T('next', 'Próxima acción')}
+      <Field label="Evidencia" hint={f.evid}><input type="file" className="text-sm font-normal" onChange={(e) => set({ evid: e.target.files[0]?.name || '' })} /></Field>
+    </> },
+  ]
+  const save = () => { const m = saveDaily(a, f); if (!/guardado/.test(m)) return m; toast(m); setF({ prog: a.prog, done: '', todo: '', kind: '', inc: '', why: '', next: '', evid: '' }); setTurn(turn + 1); onDone?.() }
+  return <Steps key={turn} inline anytime steps={steps} save={save} saveText="Guardar avance" />
 }
 function Extension({ a }) {
   const { toast } = useUI(), [on, setOn] = useState(false), [en, setEn] = useState(''), [why, setWhy] = useState('')
@@ -61,7 +68,7 @@ export default function Detail({ id, tab: first, onClose }) {
   const effect = a.en && !a.done ? impact(a, n) : null, seen = (x) => x && canSee(x)
   const list = (T, L) => L.length > 0 && <div><h3 className="mb-1 font-semibold">{T}</h3><ul className="divide-y divide-line">{L.map((x) => <li key={x.id} className="flex items-center justify-between gap-3 py-2">{seen(x) ? <button className="link" onClick={() => open(x.id)}>{x.name}</button> : <span>{x.name}</span>}<Chip s={status(x)} /></li>)}</ul></div>
   return (
-    <Modal side title={a.name} onClose={onClose}>{(close) => (
+    <Dock title={a.name} onClose={onClose}>{(close) => (
       <div className="grid gap-5">
         <div>
           <div className="flex items-start justify-between gap-3"><p className="text-sm text-mute">{project(a.p).name}, {a.area}{a.sec !== a.area ? `, ${a.sec}` : ''}</p><button onClick={close} aria-label="Cerrar" className="-mt-2 -mr-2 grid size-10 shrink-0 place-items-center rounded-lg hover:bg-bg"><X size={20} /></button></div>
@@ -104,6 +111,6 @@ export default function Detail({ id, tab: first, onClose }) {
         </>}
         {tab === 'his' && (H.length ? <ul className="divide-y divide-line">{H.map((h, i) => <li key={i} className="py-2.5">{h.txt}<span className="block text-sm text-mute">{h.user}, {fdy(h.d)}</span></li>)}</ul> : <Empty>Sin cambios registrados.</Empty>)}
       </div>
-    )}</Modal>
+    )}</Dock>
   )
 }

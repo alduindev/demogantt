@@ -4,7 +4,8 @@ import { PERMS, ROLES } from '../lib/model.js'
 import { S, reset, saveArea, saveUser, setPerm, setRules } from '../lib/engine.js'
 import { fdy } from '../lib/dates.js'
 import { writeXlsx } from '../lib/xlsx.js'
-import { Empty, Field, Modal, Multi, Page, Panel, Pick, Tabs, XLSX, download, useUI } from '../ui/kit.jsx'
+import { Empty, Field, Multi, Page, Panel, Pick, Tabs, XLSX, download, useUI } from '../ui/kit.jsx'
+import Steps, { Cards, Toggle } from '../ui/Steps.jsx'
 
 const TABS = [['usuarios', 'Usuarios'], ['permisos', 'Permisos'], ['areas', 'Áreas'], ['reglas', 'Reglas de seguimiento'], ['auditoria', 'Auditoría'], ['demo', 'Demostración']]
 const saved = (m) => /guardados/.test(m)
@@ -24,22 +25,22 @@ function Users() {
   )
 }
 function UserForm({ u, onClose }) {
-  const { toast } = useUI(), [err, setErr] = useState(''), [f, setF] = useState({ name: u.name || '', mail: u.mail || '', role: u.role || 'res', area: u.area || '', on: u.on ?? true, pr: u.pr || 'all' })
+  const { toast } = useUI(), [f, setF] = useState({ name: u.name || '', mail: u.mail || '', role: u.role || 'res', area: u.area || '', on: u.on ?? true, pr: u.pr || 'all' })
   const set = (p) => setF({ ...f, ...p })
-  return (
-    <Modal title={u.id ? 'Editar usuario' : 'Nuevo usuario'} onClose={onClose}>{(close) => (
-      <form className="grid gap-4 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); const m = saveUser(u.id, f); if (!saved(m)) return setErr(m); toast(m); close() }}>
-        <Field label="Nombre"><input autoFocus className="field font-normal" value={f.name} onChange={(e) => set({ name: e.target.value })} /></Field><Field label="Correo"><input type="email" className="field font-normal" value={f.mail} onChange={(e) => set({ mail: e.target.value })} /></Field>
-        <Field label="Perfil" hint={ROLES[f.role].d}><Pick value={f.role} onChange={(e) => set({ role: e.target.value })} items={Object.entries(ROLES).map(([k, r]) => [k, r.l])} /></Field>
-        <Field label="Área" hint="Una jefatura con área aprueba solo lo de su área."><Pick value={f.area} onChange={(e) => set({ area: e.target.value })} items={[['', 'Todas'], ...S.areas.map((x) => x.name)]} /></Field>
-        <label className="flex items-center gap-2 text-sm font-medium sm:col-span-2"><input type="checkbox" className="switch" role="switch" checked={f.pr === 'all'} onChange={(e) => set({ pr: e.target.checked ? 'all' : [] })} />Puede entrar a todos los proyectos</label>
-        {f.pr !== 'all' && <div className="sm:col-span-2"><Multi label="proyectos" value={f.pr} onChange={(pr) => set({ pr })} empty="Elige los proyectos" items={S.projects.map((p) => [p.id, p.name])} /></div>}
-        <label className="flex items-center gap-2 text-sm font-medium sm:col-span-2"><input type="checkbox" className="switch" role="switch" checked={f.on} onChange={(e) => set({ on: e.target.checked })} />Usuario activo</label>
-        {err && <p role="alert" className="font-medium text-late sm:col-span-2">{err}</p>}
-        <div className="flex gap-2 sm:col-span-2"><button className="btn btn-main">{u.id ? 'Guardar cambios' : 'Crear usuario'}</button><button type="button" className="btn" onClick={close}>Cancelar</button></div>
-      </form>
-    )}</Modal>
-  )
+  const steps = [
+    { t: 'La persona', q: '¿A quién vas a registrar?', check: () => (f.name.trim() ? '' : 'Escribe el nombre.'), sum: [['Nombre', f.name], ['Correo', f.mail], ['Estado', f.on ? 'Activo' : 'Inactivo']], body: <>
+      <Field label="Nombre"><input className="field font-normal" value={f.name} onChange={(e) => set({ name: e.target.value })} /></Field><Field label="Correo" hint="Opcional. En esta etapa no se envían correos."><input type="email" className="field font-normal" value={f.mail} onChange={(e) => set({ mail: e.target.value })} /></Field>
+      <Toggle label="Usuario activo" hint="Si lo desactivas, ya no puede entrar, pero su historial se conserva." checked={f.on} onChange={(on) => set({ on })} />
+    </> },
+    { t: 'El perfil', q: '¿Qué hará en la plataforma?', d: 'El perfil define qué ve y qué puede hacer.', sum: [['Perfil', ROLES[f.role].l]], body: <Cards label="Perfil" value={f.role} onChange={(role) => set({ role })} items={Object.entries(ROLES).map(([k, r]) => [k, r.l, r.d])} /> },
+    { t: 'El acceso', q: '¿A qué puede entrar?', check: () => (f.pr !== 'all' && !f.pr.length ? 'Elige al menos un proyecto o dale acceso a todos.' : ''), sum: [['Área', f.area || 'Todas'], ['Proyectos', f.pr === 'all' ? 'Todos' : S.projects.filter((p) => f.pr.includes(p.id)).map((p) => p.name).join(', ')]], body: <>
+      <Field label="Área" hint="Una jefatura con área aprueba solo lo de su área."><Pick value={f.area} onChange={(e) => set({ area: e.target.value })} items={[['', 'Todas'], ...S.areas.map((x) => x.name)]} /></Field>
+      <Toggle label="Todos los proyectos" hint="Incluye los que se creen después." checked={f.pr === 'all'} onChange={(all) => set({ pr: all ? 'all' : [] })} />
+      {f.pr !== 'all' && <Multi label="proyectos" value={f.pr} onChange={(pr) => set({ pr })} empty="Elige los proyectos" items={S.projects.map((p) => [p.id, p.name])} />}
+    </> },
+  ]
+  const save = () => { const m = saveUser(u.id, f); if (!saved(m)) return m; toast(m); onClose() }
+  return <Steps title={u.id ? 'Editar usuario' : 'Nuevo usuario'} onClose={onClose} steps={steps} save={save} saveText={u.id ? 'Guardar cambios' : 'Crear usuario'} anytime={!!u.id} />
 }
 function Perms() {
   const { toast } = useUI(), R = Object.keys(ROLES)
@@ -54,7 +55,10 @@ function Areas() {
   return (
     <Panel title="Áreas" action={<button className="btn btn-main" onClick={() => setF({ old: null, name: '', boss: bosses[0] || '' })}><Plus size={16} /> Nueva área</button>}>
       <ul className="divide-y divide-line">{S.areas.map((x) => <li key={x.name} className="flex flex-wrap items-center gap-3 py-3"><div className="min-w-0 flex-1"><b className="font-semibold">{x.name}</b><p className="text-sm text-mute">Jefatura: {x.boss || 'por definir'}. {S.acts.filter((a) => a.area === x.name).length} actividades</p></div><button className="btn min-h-9" onClick={() => setF({ old: x.name, ...x })}>Editar</button></li>)}</ul>
-      {f && <Modal title={f.old ? 'Editar área' : 'Nueva área'} onClose={() => setF(null)}>{(close) => <form className="grid gap-4" onSubmit={(e) => { e.preventDefault(); const m = saveArea(f.old, f.name, f.boss); toast(m); if (saved(m)) close() }}><Field label="Nombre"><input autoFocus className="field font-normal" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></Field><Field label="Jefatura a la que se escala"><Pick value={f.boss} onChange={(e) => setF({ ...f, boss: e.target.value })} items={[['', 'Por definir'], ...bosses]} /></Field><div className="flex gap-2"><button className="btn btn-main">Guardar área</button><button type="button" className="btn" onClick={close}>Cancelar</button></div></form>}</Modal>}
+      {f && <Steps title={f.old ? 'Editar área' : 'Nueva área'} onClose={() => setF(null)} saveText="Guardar área" save={() => { const m = saveArea(f.old, f.name, f.boss); if (!saved(m)) return m; toast(m); setF(null) }} steps={[{ t: 'El área', q: f.old ? `Área de ${f.old}` : '¿Qué área vas a agregar?', check: () => (f.name.trim() ? '' : 'Escribe el nombre del área.'), body: <>
+        <Field label="Nombre"><input className="field font-normal" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></Field>
+        <Field label="Jefatura" hint="Recibe el aviso cuando algo del área se atrasa."><Pick value={f.boss} onChange={(e) => setF({ ...f, boss: e.target.value })} items={[['', 'Por definir'], ...bosses]} /></Field>
+      </> }]} />}
     </Panel>
   )
 }

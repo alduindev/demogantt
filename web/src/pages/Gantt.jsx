@@ -43,7 +43,7 @@ export default function Gantt({ arg }) {
   const at = new Map(rows.map((r, i) => [r.k, i]))
   const links = deps ? rows.flatMap((r) => (r.a?.st ? r.a.req.map((i) => [act(i), r.a]).filter(([q]) => q?.en && at.has(q.id)) : [])) : []
   // La vista de año ajusta el proyecto completo al ancho disponible.
-  useEffect(() => { const fit = () => { const e = box.current; if (e) setRoom(e.clientWidth - e.querySelector('[data-name]').offsetWidth - 2) }; fit(); addEventListener('resize', fit); return () => removeEventListener('resize', fit) }, [])
+  useEffect(() => { const fit = () => { const e = box.current; if (e?.clientWidth) setRoom(e.clientWidth - e.querySelector('[data-name]').offsetWidth - 2) }; fit(); addEventListener('resize', fit); return () => removeEventListener('resize', fit) }, [])
   useEffect(() => { const e = box.current; if (e) e.scrollLeft = Math.max(0, x(S.day) - (e.clientWidth - 300) / 2) }, [zoom, S.cur])
   const toggleAll = (v) => setTog(Object.fromEntries([...groups.keys()].map((k) => [k, v])))
   return (

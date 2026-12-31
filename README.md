@@ -48,7 +48,7 @@ web/src/pages/            Pantallas
 
 - **Reales:** las 233 actividades de Tecnosalud, sus fechas y sus responsables, tomados del Excel; la importación, los cálculos, los flujos de aprobación y las descargas.
 - **Propuestos, por validar:** dependencias, prioridades, supervisores, formato de los entregables y confidencialidad. El Excel no los trae.
-- **Simulados:** el avance diario, las incidencias, los correos y el asistente, que responde con reglas y no llama a Claude.
+- **Simulados:** los archivos entregables, que se arman al abrirlos y dicen que son de demostración, el avance diario, las incidencias, los correos y el asistente, que responde con reglas y no llama a Claude.
 - **Para la segunda etapa:** ingreso con contraseña, base de datos compartida, almacenamiento de archivos, envío de correos y conexión con Claude. Hoy todo se guarda en el navegador de cada persona y los permisos solo ordenan la pantalla: no protegen datos.
 
 Para actualizar las actividades iniciales desde el Excel, ejecuta `scripts/extraer_gantt.py`. También puedes importar un Excel desde Proyectos.

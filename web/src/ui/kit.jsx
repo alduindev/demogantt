@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
-import { CalendarDays, Check, ChevronDown, Plus, X } from 'lucide-react'
+import { createPortal } from 'react-dom'
+import { ArrowLeft, CalendarDays, Check, ChevronDown, Plus } from 'lucide-react'
 import { motionOn } from '../lib/motion.js'
 import { STATUS, nrm } from '../lib/model.js'
 import { S, act, expected, progress, status } from '../lib/engine.js'
@@ -121,20 +122,42 @@ export function Pick({ items, value = '', onChange, className = '', ph, add, cre
 /** Opciones cortas a la vista, dentro de un formulario. */
 export const Choice = ({ label, className = '', ...p }) => <div className={`grid content-start gap-1.5 text-sm font-medium ${className}`}>{label}<Tabs label={label} {...p} /></div>
 
-/** Ventana modal. side: se abre como panel lateral. */
-export function Modal({ title, onClose, side, wide, children }) {
+/** Ventana modal: solo para confirmar algo que no se puede deshacer. */
+export function Modal({ title, onClose, children }) {
   const ref = useRef(null)
   useEffect(() => { ref.current.showModal() }, [])
   const close = () => ref.current.close()
   return (
-    <dialog ref={ref} aria-label={title} onClose={(e) => e.target === ref.current && onClose()} onMouseDown={(e) => e.target === ref.current && close()}
-      className={`bg-surface text-ink backdrop:bg-black/40 ${side ? 'side m-0 ml-auto h-dvh max-h-none w-full max-w-[600px]' : `m-auto max-h-[92dvh] w-[calc(100%-1.5rem)] rounded-xl ${wide ? 'max-w-[880px]' : 'max-w-[560px]'}`}`}>
-      <div className="p-5 sm:p-6">
-        {!side && <div className="mb-4 flex items-start justify-between gap-3"><h2 className="text-xl font-bold">{title}</h2><button type="button" onClick={close} aria-label="Cerrar" className="-mt-1 -mr-2 grid size-10 place-items-center rounded-lg hover:bg-bg"><X size={20} /></button></div>}
-        {typeof children === 'function' ? children(close) : children}
-      </div>
+    <dialog ref={ref} role="alertdialog" aria-label={title} onClose={(e) => e.target === ref.current && onClose()} onMouseDown={(e) => e.target === ref.current && close()} className="m-auto w-[calc(100%-1.5rem)] max-w-[460px] rounded-xl bg-surface text-ink backdrop:bg-black/40">
+      <div className="p-5 sm:p-6"><h2 className="mb-3 text-xl font-bold">{title}</h2>{children(close)}</div>
     </dialog>
   )
+}
+/** Devuelve el foco a donde estaba al cerrar. */
+const useBack = () => useEffect(() => { const from = document.activeElement; return () => { if (from?.isConnected) from.focus({ preventScroll: true }) } }, [])
+/** Formulario o lectura a pantalla completa, dentro del sistema. La pantalla anterior queda como estaba. */
+export function View({ title, onClose, bare, children }) {
+  const [at, setAt] = useState(null)
+  useBack()
+  useLayoutEffect(() => { const y = scrollY; setAt(document.getElementById('view')); scrollTo(0, 0); return () => { requestAnimationFrame(() => scrollTo(0, y)) } }, [])
+  return at && createPortal(
+    <section aria-label={title} className={`enter ${bare ? 'form max-w-[980px]' : 'max-w-[880px]'}`}>
+      <button type="button" className="btn mb-4 min-h-9" onClick={onClose}><ArrowLeft size={16} aria-hidden /> Volver</button>
+      <h1 className="mb-4 text-2xl font-bold sm:text-[28px]">{title}</h1>
+      {bare ? children : <div className="panel">{children}</div>}
+    </section>, at)
+}
+export const DOCK = 520
+/** Panel lateral: no bloquea, se puede seguir usando el resto de la pantalla. */
+export function Dock({ title, onClose, children }) {
+  const ref = useRef(null)
+  useBack()
+  useEffect(() => {
+    ref.current.focus({ preventScroll: true })
+    const esc = (e) => { if (e.key === 'Escape' && !e.defaultPrevented && !document.querySelector('dialog[open], [popover]:popover-open:not([role=status])')) onClose() }
+    addEventListener('keydown', esc, true); return () => removeEventListener('keydown', esc, true)
+  }, [])
+  return <aside ref={ref} tabIndex={-1} aria-label={title} className="dock fixed inset-0 z-[16] overflow-y-auto border-line bg-surface p-5 outline-none sm:p-6 lg:top-[61px] lg:left-auto lg:w-[520px] lg:border-l lg:shadow-[-12px_0_32px_rgb(9_36_66/.12)]">{children(onClose)}</aside>
 }
 /** Selección de varios elementos con búsqueda. */
 export function Multi({ value, onChange, items, empty = 'Ninguno', label, create, disabled }) {

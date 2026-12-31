@@ -93,3 +93,6 @@ export function baseUsers(acts) {
   return U.map(([name, role, area = ''], i) => ({ id: i + 1, name, role, area, mail: mail(name), on: true, pr: 'all' }))
 }
 export const baseAreas = () => Object.keys(FRONTS).map((name) => ({ name, boss: name === 'Marketing' ? 'Jefatura de Marketing' : 'Gerencia General' }))
+/** Tipos de alerta y el color de cada una. */
+export const ALERTS = { start: 'Empieza hoy', asg: 'Asignación', chg: 'Cambio de fechas', ask: 'Avance solicitado', inc: 'Incidencia', del: 'Entregable presentado', ok: 'Entregable aprobado', obs: 'Entregable observado', done: 'Actividad cumplida', dep: 'Dependencia', com: 'Comentario', ext: 'Ampliación de plazo', soon: 'Por vencer', late: 'Vencida', idle: 'Sin avances', ai: 'Riesgo detectado por el asistente' }
+export const alertTone = (n) => ({ ok: 'done', done: 'done', del: 'rev', late: 'late', obs: 'obs', inc: 'late', idle: 'risk', ai: 'risk', soon: 'risk', ext: 'risk', dep: 'risk' })[n.type] || 'accent'

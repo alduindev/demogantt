@@ -37,14 +37,15 @@
     opacity: 0; transform: translateY(14px) scale(.94);
   }
   dialog[open], [popover]:popover-open { opacity: 1; transform: none; transition-duration: .2s, .6s, .2s, .2s; transition-timing-function: ease, var(--spring); @starting-style { opacity: 0; transform: translateY(14px) scale(.94); } }
-  dialog.side { transform: translateX(40px); }
-  dialog.side[open] { transform: none; transition-timing-function: ease, cubic-bezier(.2, .8, .3, 1); @starting-style { transform: translateX(40px); } }
   [data-motion='off'] { &, & *, & *::before, & *::after, & *::backdrop { transition: none !important; animation: none !important; } }
 }
 
 @keyframes enter { from { opacity: 0; } }
 @keyframes rise { from { transform: translateY(26px) scale(.96); } }
 @keyframes slide { from { transform: translateX(-18px); } }
+@keyframes stepin { from { transform: translateX(28px); } }
+@keyframes dock { from { transform: translateX(60px); } }
+@keyframes notice { from { transform: translateX(60px) scale(.9); } }
 @keyframes popin { from { transform: scale(0); } }
 @keyframes bump-a { from { transform: scale(.82); } }
 @keyframes bump-b { from { transform: scale(.82); } }
@@ -64,6 +65,14 @@
   .screen :is(.panel, .tile, li):nth-child(n + 5) { --d: 200ms; }
   .grow { transform-origin: left; animation: grow .9s var(--spring) backwards; animation-delay: var(--d, 0s); transition: width .7s var(--spring), flex-grow .5s, left .5s; }
   .screen :is(.chip, .avatar):not(dialog *), .popin { animation: popin .7s var(--spring) backwards; animation-delay: calc(var(--d, 0s) + 80ms); transform-box: fill-box; transform-origin: center; }
+  /* Con un formulario abierto, la pantalla de atrás se guarda sin perder filtros ni posición. */
+  main:has(> #view > *) > .screen { height: 0; overflow: hidden; visibility: hidden; }
+  #view > :not(:last-child), body:has(#view > .form) .dock { display: none; }
+  .dock { animation: enter .2s backwards, dock .45s cubic-bezier(.2, .8, .3, 1) backwards; }
+  .step { animation: enter .2s backwards, stepin .5s var(--spring) backwards; }
+  .big { .field { @apply min-h-12 text-base; } .field-area { @apply text-base; } }
+  .popup { animation: enter .2s backwards, rise .6s var(--spring) backwards; }
+  .notice { animation: enter .2s backwards, notice .7s var(--spring) backwards; }
   .bump-a { animation: bump-a .55s var(--spring); }
   .bump-b { animation: bump-b .55s var(--spring); }
   .nav > a { animation: enter .25s backwards, slide .7s var(--spring) backwards; }

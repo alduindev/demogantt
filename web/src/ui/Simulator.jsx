@@ -10,9 +10,9 @@ const KEY = 'ccl-se-sim', SPEED = { lenta: 2000, normal: 1000, rapida: 350 }, GA
 const saved = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {} } catch { return {} } }
 
 /** Ventana flotante de la demostración: está fuera del sistema, se mueve y se minimiza. */
-export default function Simulator({ live, setLive, toast, confirm }) {
+export default function Simulator({ shift, live, setLive, toast, confirm }) {
   const [v, setV] = useState(() => ({ r: 20, b: 20, min: innerWidth < 640, speed: 'normal', ...saved() })), [anim, setAnim] = useState(motionOn), box = useRef(null), from = useRef(null)
-  const put = (p) => setV((x) => ({ ...x, ...p })), end = lastDay(), over = S.day >= end
+  const put = (p) => setV((x) => ({ ...x, ...p })), end = lastDay(), over = S.day >= end, right = shift ? Math.max(v.r, shift + 16) : v.r
   // La posición se mide desde abajo a la derecha y nunca sale de la pantalla.
   const fit = (r, b) => { const e = box.current, W = document.documentElement.clientWidth; return { r: Math.max(GAP, Math.min(r, W - e.offsetWidth - GAP)), b: Math.max(GAP, Math.min(b, innerHeight - e.offsetHeight - GAP)) } }
   useLayoutEffect(() => { const f = () => setV((x) => ({ ...x, ...fit(x.r, x.b) })); f(); addEventListener('resize', f); return () => removeEventListener('resize', f) }, [v.min])
@@ -27,13 +27,13 @@ export default function Simulator({ live, setLive, toast, confirm }) {
     return () => clearInterval(t)
   }, [live, v.speed])
   const drag = {
-    onPointerDown: (e) => { if (e.button || e.target.closest('button')) return; from.current = { x: e.clientX, y: e.clientY, r: v.r, b: v.b }; e.currentTarget.setPointerCapture(e.pointerId) },
+    onPointerDown: (e) => { if (e.button || e.target.closest('button')) return; from.current = { x: e.clientX, y: e.clientY, r: right, b: v.b }; e.currentTarget.setPointerCapture(e.pointerId) },
     onPointerMove: (e) => { const f = from.current; if (f) put(fit(f.r - e.clientX + f.x, f.b - e.clientY + f.y)) },
     onPointerUp: () => { from.current = null }, onPointerCancel: () => { from.current = null },
   }
   const play = () => setLive(!live), PlayIcon = live ? Pause : Play, icon = 'grid size-9 shrink-0 place-items-center rounded-lg hover:bg-white/15'
   return (
-    <aside ref={box} aria-label="Simulador de la demostración" className={`${v.min ? 'bump-a' : 'bump-b'} fixed z-[15] overflow-hidden rounded-xl border border-navy bg-surface shadow-[0_14px_40px_rgb(9_36_66/.3)]`} style={{ right: v.r, bottom: v.b }}>
+    <aside ref={box} aria-label="Simulador de la demostración" className={`${v.min ? 'bump-a' : 'bump-b'} fixed z-[15] overflow-hidden rounded-xl border border-navy bg-surface shadow-[0_14px_40px_rgb(9_36_66/.3)]`} style={{ right, bottom: v.b }}>
       <div {...drag} className="flex cursor-grab touch-none items-center gap-2 bg-navy py-1.5 pr-1.5 pl-3 text-white select-none active:cursor-grabbing">
         {live ? <i className="live size-2.5 shrink-0 rounded-full bg-gold" /> : <GripHorizontal size={16} aria-hidden className="shrink-0 text-white/60" />}
         <span className="mr-auto pr-2 text-sm font-semibold tabular-nums">{v.min ? fdy(S.day) : 'Simulador'}</span>

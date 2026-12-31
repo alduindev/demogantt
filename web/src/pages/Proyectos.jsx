@@ -4,7 +4,8 @@ import { S, can, canSee, importActs, project, projects, saveProject, setProject,
 import { riskLevel } from '../lib/analysis.js'
 import { add, fd, fdy, pct, plural } from '../lib/dates.js'
 import { readGantt, readXlsx, writeXlsx } from '../lib/xlsx.js'
-import { Bar, Chip, Empty, Field, Modal, Page, Panel, Pick, XLSX, download, useUI } from '../ui/kit.jsx'
+import { Bar, Chip, Empty, Field, Page, Panel, Pick, XLSX, download, useUI } from '../ui/kit.jsx'
+import Steps, { Cards, Toggle } from '../ui/Steps.jsx'
 
 const template = () => download(writeXlsx([{ name: 'Gantt', head: ['Código', 'Actividad', 'Área', 'Responsable', 'Supervisor', 'Prioridad', 'Inicio', 'Fin', 'Avance %', 'Predecesoras', 'Actividad padre', 'Confidencial'], rows: [
   ['1', 'Reservar el recinto', 'Planeamiento', 'Ibarra', '', 'Alta', S.day, add(S.day, 14), 0, '', '', 'No'], ['2', 'Diseñar el plano', 'Operaciones', 'Turin, Ibarra', '', 'Media', add(S.day, 15), add(S.day, 40), 0, '1', '', 'No'], ['2.1', 'Medir el salón', 'Operaciones', 'Turin', '', 'Media', add(S.day, 15), add(S.day, 20), 0, '', '2', 'No']] }]), 'plantilla_gantt.xlsx', XLSX)
@@ -33,29 +34,29 @@ export default function Proyectos({ arg }) {
   )
 }
 function Form({ p, onClose }) {
-  const { toast, go } = useUI(), [err, setErr] = useState('')
+  const { toast, go } = useUI()
   const [f, setF] = useState({ name: p.name || '', desc: p.desc || '', st: p.st || S.day, en: p.en || add(S.day, 180), event: p.event || '', coord: p.coord || S.users.find((u) => u.role === 'coo' && u.on)?.name || '', off: p.off || false })
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value })
-  return (
-    <Modal title={p.id ? 'Editar proyecto' : 'Nuevo proyecto'} onClose={onClose}>{(close) => (
-      <form className="grid gap-4 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); const r = saveProject(p.id, f); if (r.err) return setErr(r.err); toast(p.id ? 'Cambios guardados.' : 'Proyecto creado. Agrega actividades o impórtalas desde Excel.'); close(); if (!p.id) { setProject(r.id); go('proyectos') } }}>
-        <Field label="Nombre" className="sm:col-span-2"><input autoFocus className="field font-normal" value={f.name} onChange={set('name')} /></Field>
-        <Field label="Descripción" className="sm:col-span-2"><textarea rows="2" className="field-area font-normal" value={f.desc} onChange={set('desc')} /></Field>
-        <Field label="Inicio"><input type="date" className="field font-normal" value={f.st} onChange={set('st')} /></Field><Field label="Fin"><input type="date" className="field font-normal" value={f.en} onChange={set('en')} /></Field>
-        <Field label="Fecha del evento" hint="Opcional"><input type="date" className="field font-normal" value={f.event} onChange={set('event')} /></Field>
-        <Field label="Coordinador"><Pick value={f.coord} onChange={set('coord')} items={[['', 'Por definir'], ...S.users.filter((u) => u.on && u.role === 'coo').map((u) => u.name)]} /></Field>
-        {p.id && <label className="flex items-center gap-2 text-sm font-medium sm:col-span-2"><input type="checkbox" className="switch" role="switch" checked={f.off} onChange={(e) => setF({ ...f, off: e.target.checked })} />Archivar: deja de generar alertas y no suma en “Todos los proyectos”</label>}
-        {err && <p role="alert" className="font-medium text-late sm:col-span-2">{err}</p>}
-        <div className="flex gap-2 sm:col-span-2"><button className="btn btn-main">{p.id ? 'Guardar cambios' : 'Crear proyecto'}</button><button type="button" className="btn" onClick={close}>Cancelar</button></div>
-      </form>
-    )}</Modal>
-  )
+  const steps = [
+    { t: 'El proyecto', q: '¿Qué evento van a organizar?', check: () => (f.name.trim() ? '' : 'Escribe el nombre del proyecto.'), sum: [['Nombre', f.name], ['Descripción', f.desc], ['Coordinador', f.coord]], body: <>
+      <Field label="Nombre"><input className="field font-normal" placeholder="Por ejemplo: Tecnosalud 2028" value={f.name} onChange={set('name')} /></Field>
+      <Field label="Descripción" hint="Opcional"><textarea rows="3" className="field-area font-normal" value={f.desc} onChange={set('desc')} /></Field>
+      <Field label="Coordinador" hint="Gestiona el cronograma y pide avances."><Pick value={f.coord} onChange={set('coord')} items={[['', 'Por definir'], ...S.users.filter((u) => u.on && u.role === 'coo').map((u) => u.name)]} /></Field>
+      {p.id && <Toggle label="Archivar proyecto" hint="Deja de generar alertas y no suma en “Todos los proyectos”." checked={f.off} onChange={(off) => setF({ ...f, off })} />}
+    </> },
+    { t: 'Las fechas', q: '¿Cuándo empieza y cuándo termina?', d: 'Incluye la preparación, no solo los días del evento.', check: () => (f.st && f.en && f.st <= f.en ? '' : 'Revisa las fechas del proyecto.'), sum: [['Inicio', f.st && fdy(f.st)], ['Fin', f.en && fdy(f.en)], ['Evento', f.event && fdy(f.event)]], body: <>
+      <div className="grid gap-5 sm:grid-cols-2"><Field label="Inicio"><input type="date" className="field font-normal" value={f.st} onChange={set('st')} /></Field><Field label="Fin"><input type="date" className="field font-normal" value={f.en} onChange={set('en')} /></Field></div>
+      <Field label="Fecha del evento" hint="Opcional. La pantalla de inicio cuenta los días que faltan."><input type="date" className="field font-normal" value={f.event} onChange={set('event')} /></Field>
+    </> },
+  ]
+  const save = () => { const r = saveProject(p.id, f); if (r.err) return r.err; toast(p.id ? 'Cambios guardados.' : 'Proyecto creado. Agrega actividades o impórtalas desde Excel.'); onClose(); if (!p.id) { setProject(r.id); go('proyectos') } }
+  return <Steps title={p.id ? 'Editar proyecto' : 'Nuevo proyecto'} onClose={onClose} steps={steps} save={save} saveText={p.id ? 'Guardar cambios' : 'Crear proyecto'} anytime={!!p.id} />
 }
 function Import({ pid, onClose }) {
-  const { toast, go } = useUI(), [book, setBook] = useState(null), [i, setI] = useState(0), [to, setTo] = useState(pid || 'new'), [name, setName] = useState(''), [year, setYear] = useState(2026), [err, setErr] = useState('')
+  const { toast, go } = useUI(), [book, setBook] = useState(null), [i, setI] = useState(0), [to, setTo] = useState(pid || 'new'), [name, setName] = useState(''), [year, setYear] = useState(2026), [err, setErr] = useState(''), [file, setFile] = useState(''), [over, setOver] = useState(false)
   const load = async (file) => {
-    setErr(''); setBook(null)
     if (!file) return
+    setErr(''); setBook(null); setFile(file.name)
     try {
       const sheets = readXlsx(new Uint8Array(await file.arrayBuffer())), best = sheets.map((s) => readGantt(s, 2026).items.length), n = best.indexOf(Math.max(...best))
       setBook(sheets); setI(n); setName(sheets[n].name)
@@ -64,28 +65,26 @@ function Import({ pid, onClose }) {
   let g = null
   try { g = book && readGantt(book[i], year) } catch { g = { kind: '', items: [] } }
   const dated = g?.items.filter((x) => x.st) || []
-  return (
-    <Modal wide title="Importar cronograma desde Excel" onClose={onClose}>{(close) => (
-      <form className="grid gap-4" onSubmit={(e) => {
-        e.preventDefault()
-        let id = to === 'new' ? null : +to
-        if (!id) { const D = dated.flatMap((x) => [x.st, x.en]).sort(), r = saveProject(null, { name, desc: '', st: D[0] || S.day, en: D.at(-1) || add(S.day, 180), event: '', coord: S.users.find((u) => u.role === 'coo' && u.on)?.name || '' }); if (r.err) return setErr(r.err); id = r.id }
-        const n = importActs(id, g.items); setProject(id); close(); go('gantt'); toast(`Se importaron ${n} actividades en “${project(id).name}”.`)
-      }}>
-        <p>Acepta el Gantt de la CCL, con fechas pintadas en celdas, y tablas con las columnas Actividad, Inicio y Fin. El archivo se lee en tu navegador y no se envía a ningún sitio.</p>
-        <Field label="Archivo .xlsx"><input type="file" accept=".xlsx" className="text-sm font-normal" onChange={(e) => load(e.target.files[0])} /></Field>
-        {g && <>
-          <div className="grid gap-4 sm:grid-cols-3"><Field label="Hoja"><Pick value={i} onChange={(e) => { setI(+e.target.value); if (to === 'new') setName(book[+e.target.value].name) }} items={book.map((s, n) => [n, s.name])} /></Field>
-            <Field label="Destino"><Pick value={to} onChange={(e) => setTo(e.target.value)} items={[['new', 'Proyecto nuevo'], ...projects().map((p) => [p.id, p.name])]} /></Field>
-            {to === 'new' && <Field label="Nombre del proyecto"><input className="field font-normal" value={name} onChange={(e) => setName(e.target.value)} /></Field>}
-            {g.kind === 'pintado' && <Field label="Año del primer diciembre"><input type="number" min="2020" max="2050" className="field font-normal" value={year} onChange={(e) => setYear(+e.target.value || 2026)} /></Field>}</div>
-          {g.items.length ? <><p className="font-medium">{plural(g.items.length, 'actividad encontrada', 'actividades encontradas')}, {g.items.length - dated.length} sin fecha.</p>
-            {to !== 'new' && <p className="text-sm text-mute">Se agregan a las que ya tiene el proyecto; no reemplazan ninguna.</p>}
-            <div className="max-h-56 overflow-auto rounded-lg border border-line"><table className="w-full text-sm"><thead className="sticky top-0 bg-bg text-left"><tr>{['Actividad', 'Área', 'Responsable', 'Fechas'].map((h) => <th key={h} className="px-3 py-2 font-semibold">{h}</th>)}</tr></thead><tbody>{g.items.slice(0, 40).map((x, n) => <tr key={n} className="border-t border-line"><td className="px-3 py-1.5">{x.name}</td><td className="px-3">{x.sec}</td><td className="px-3">{x.own || 'Sin asignar'}</td><td className="px-3 whitespace-nowrap">{x.st ? `${fd(x.st)} a ${fd(x.en)}` : 'Sin fecha'}</td></tr>)}</tbody></table></div></> : <p className="font-medium text-late">No encontré actividades en esta hoja. Elige otra o usa la plantilla.</p>}
-        </>}
-        {err && <p role="alert" className="font-medium text-late">{err}</p>}
-        <div className="flex gap-2"><button className="btn btn-main" disabled={!g?.items.length}>Importar{g?.items.length ? ` ${g.items.length} actividades` : ''}</button><button type="button" className="btn" onClick={close}>Cancelar</button></div>
-      </form>
-    )}</Modal>
-  )
+  const found = g?.items.length || 0, dest = to === 'new' ? name : project(+to)?.name
+  const save = () => {
+    let id = to === 'new' ? null : +to
+    if (!id) { const D = dated.flatMap((x) => [x.st, x.en]).sort(), r = saveProject(null, { name, desc: '', st: D[0] || S.day, en: D.at(-1) || add(S.day, 180), event: '', coord: S.users.find((u) => u.role === 'coo' && u.on)?.name || '' }); if (r.err) return r.err; id = r.id }
+    const n = importActs(id, g.items); setProject(id); onClose(); go('gantt'); toast(`Se importaron ${n} actividades en “${project(id).name}”.`)
+  }
+  const steps = [
+    { t: 'El archivo', q: '¿Qué Excel quieres importar?', d: 'Sirve el Gantt de la CCL, con fechas pintadas en celdas, y también una tabla con Actividad, Inicio y Fin.', check: () => (!book ? 'Elige un archivo .xlsx para continuar.' : found ? '' : 'No encontré actividades en esta hoja. Elige otra o usa la plantilla.'), sum: [['Archivo', file], ['Hoja', book?.[i].name], ['Actividades', String(found)]], body: <>
+      <label className={`grid cursor-pointer justify-items-center gap-2 rounded-xl border-2 border-dashed px-4 py-8 text-center transition-colors focus-within:outline-2 focus-within:outline-accent hover:border-accent ${over ? 'border-accent bg-accent/10' : 'border-line'}`} onDragOver={(e) => { e.preventDefault(); setOver(true) }} onDragLeave={() => setOver(false)} onDrop={(e) => { e.preventDefault(); setOver(false); load(e.dataTransfer.files[0]) }}>
+        <FileUp size={30} className="text-accent" aria-hidden /><b className="font-semibold">{book ? file : 'Arrastra tu Excel aquí o haz clic para elegirlo'}</b><span className="text-sm text-mute">{book ? 'Haz clic para cambiarlo' : 'Se lee en tu navegador y no se envía a ningún sitio.'}</span><input type="file" accept=".xlsx" className="sr-only" onChange={(e) => load(e.target.files[0])} />
+      </label>
+      {err && <p role="alert" className="font-medium text-late">{err}</p>}
+      {book && <div className="grid gap-5 sm:grid-cols-2"><Field label="Hoja" hint={plural(found, 'actividad encontrada', 'actividades encontradas')}><Pick value={i} onChange={(e) => { setI(+e.target.value); if (to === 'new') setName(book[+e.target.value].name) }} items={book.map((s, n) => [n, s.name])} /></Field>
+        {g?.kind === 'pintado' && <Field label="Año del primer diciembre" hint="El Gantt pintado no indica el año."><input type="number" min="2020" max="2050" className="field font-normal" value={year} onChange={(e) => setYear(+e.target.value || 2026)} /></Field>}</div>}
+    </> },
+    { t: 'El destino', q: '¿Dónde las guardamos?', check: () => (to === 'new' && !name.trim() ? 'Escribe el nombre del proyecto.' : ''), sum: [['Proyecto', dest], ['Tipo', to === 'new' ? 'Proyecto nuevo' : 'Se agregan a las que ya tiene'], ['Sin fecha', String(found - dated.length)]], body: <>
+      <Cards label="Destino" value={String(to)} onChange={setTo} items={[['new', 'Proyecto nuevo', 'Se crea con las fechas del Excel.'], ...projects().map((p) => [String(p.id), p.name, 'Se agregan a las que ya tiene; no reemplazan ninguna.'])]} />
+      {to === 'new' && <Field label="Nombre del proyecto"><input className="field font-normal" value={name} onChange={(e) => setName(e.target.value)} /></Field>}
+      {found > 0 && <div className="max-h-56 overflow-auto rounded-lg border border-line"><table className="w-full text-sm"><thead className="sticky top-0 bg-bg text-left"><tr>{['Actividad', 'Área', 'Responsable', 'Fechas'].map((h) => <th key={h} className="px-3 py-2 font-semibold">{h}</th>)}</tr></thead><tbody>{g.items.slice(0, 40).map((x, n) => <tr key={n} className="border-t border-line"><td className="px-3 py-1.5">{x.name}</td><td className="px-3">{x.sec}</td><td className="px-3">{x.own || 'Sin asignar'}</td><td className="px-3 whitespace-nowrap">{x.st ? `${fd(x.st)} a ${fd(x.en)}` : 'Sin fecha'}</td></tr>)}</tbody></table></div>}
+    </> },
+  ]
+  return <Steps title="Importar cronograma" onClose={onClose} steps={steps} save={save} saveText={`Importar ${plural(found, 'actividad', 'actividades')}`} />
 }

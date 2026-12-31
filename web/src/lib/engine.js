@@ -2,6 +2,7 @@
 import { add, diff, dow, fd, fitBlocks, pct, plural, valid } from './dates.js'
 import { DSTATUS, EXT, OPEN, PRIO, PROJECT, START, STATUS, areaOf, baseActs, baseAreas, basePerms, baseRules, baseUsers, nrm, people, suggestConf, suggestReq } from './model.js'
 import { step } from './sim.js'
+import { uploads } from './sample.js'
 
 const KEY = 'ccl-se-v13'
 export let S = null
@@ -240,7 +241,8 @@ export function submit(a, o, f) {
   if (!canReg(a)) return 'No puedes presentar entregables en esta actividad.'
   if (f.kind === 'link') { try { const u = new URL(f.url); if (!/^https?:$/.test(u.protocol)) throw 0; f.url = u.href } catch { return 'El enlace debe empezar con http:// o https://.' } }
   if (!f.name?.trim()) return 'Falta el nombre del entregable.'
-  const d = addDel(a, o, f)
+  const { file, ...info } = f, d = addDel(a, o, info)
+  if (file) uploads.set(d.id, file)
   return `Versión ${d.v} presentada. Queda en revisión.`
 }
 /** st: 'ok' aprobado, 'obs' observado, 'rej' rechazado. */

@@ -18,6 +18,13 @@ test('empieza en 0 y se llena al simular hasta el final', () => {
   const seen = []; for (let i = 0; i < 12; i++) { E.advance(30); const k = E.summary(E.visible()); seen.push(k.c.done); if (process.env.VER) console.log(E.S.day, JSON.stringify(k.c), Math.round(k.real), Math.round(k.plan), E.S.alerts.length) }
   assert.ok(seen.every((n, i) => !i || n >= seen[i - 1])); assert.ok(seen[0] < seen[5] && seen[5] < seen[11])
 })
+test('cada archivo simulado se puede abrir y dice que es de demostración', async () => {
+  const F = await import('./lib/sample.js'); fresh('Administrador')
+  const D = E.S.dels.filter(F.isDemo), one = (e) => D.find((d) => F.extOf(d.name) === e); assert.ok(D.length > 50)
+  const [x, n] = await F.sampleFile(one('xlsx')); assert.match(n, /xlsx$/); assert.ok(JSON.stringify(X.readXlsx(x)).includes(F.NOTE))
+  const [w] = await F.sampleFile(one('docx')); assert.equal(String.fromCharCode(w[0], w[1]), 'PK'); if (process.env.OUT) (await import('node:fs')).writeFileSync(`${process.env.OUT}/demo.docx`, w)
+  const [p, pn] = await F.sampleFile(one('dwg')); assert.match(pn, /pdf$/); assert.ok(p.size > 1000)
+})
 test('abre con las 233 actividades del Gantt y trabajo en curso', () => {
   fresh('Administrador')
   const k = E.summary(E.visible())

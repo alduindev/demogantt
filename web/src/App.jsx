@@ -3,9 +3,10 @@ import { Bell, Bot, CalendarDays, ChartGantt, ChevronsUpDown, ClipboardCheck, Fi
 import { ROLES } from './lib/model.js'
 import { S, act, can, canSee, getVersion, login, logout, me, myAlerts, projects, setProject, storageFull, subscribe } from './lib/engine.js'
 import { fdl } from './lib/dates.js'
-import { Avatar, Modal, Pick, UI } from './ui/kit.jsx'
+import { Avatar, DOCK, Modal, Pick, UI } from './ui/kit.jsx'
 import Detail from './ui/Detail.jsx'
 import ActForm from './ui/ActForm.jsx'
+import { Inbox, Notices, useShow } from './ui/Notices.jsx'
 import Simulator from './ui/Simulator.jsx'
 import logo from './assets/logo-ccl.webp'
 import Inicio from './pages/Inicio.jsx'
@@ -31,7 +32,7 @@ export default function App() {
   const hash = useHash()
   const [detail, setDetail] = useState(null), [form, setForm] = useState(null), [ask, setAsk] = useState(null)
   const [msg, setMsg] = useState(''), [menu, setMenu] = useState(false), [live, setLive] = useState(false)
-  const timer = useRef()
+  const timer = useRef(), last = useRef(), [show, setShow] = useShow()
   const ui = useMemo(() => ({
     open: (id, tab) => setDetail(id ? { id, tab } : null),
     go: (r) => (location.hash = r),
@@ -41,14 +42,14 @@ export default function App() {
     toast: (t) => { if (!t) return; setMsg(t); clearTimeout(timer.current); timer.current = setTimeout(() => setMsg(''), 4500) },
   }), [])
   const u = me(), [page, arg] = hash.split('?')
-  useEffect(() => { setMenu(false); scrollTo(0, 0) }, [hash])
+  useEffect(() => { setMenu(false); setForm(null); scrollTo(0, 0); if (last.current !== 'act') setDetail(null); last.current = page }, [hash])
   // Enlace directo a una actividad, como el que llevan los avisos: #act?12
   useEffect(() => { if (u && page === 'act') { const a = act(+arg); if (a && canSee(a)) { if (S.cur && S.cur !== a.p) setProject(a.p); setDetail({ id: a.id }) } else ui.toast('No tienes acceso a esa actividad o ya no existe.'); location.replace('#gantt') } }, [hash, u?.id])
   if (!u) return <Login />
 
-  const leave = () => { setDetail(null); setLive(false); location.hash = '' }
+  const leave = () => { setDetail(null); setForm(null); setLive(false); location.hash = '' }
   const nav = NAV.filter((n) => !n[4] || n[4]()), cur = nav.find((n) => n[0] === page) || nav[0], Current = cur[3]
-  const unread = myAlerts().filter((n) => !n.read.includes(u.id)).length, P = projects(), shown = detail && act(detail.id) && canSee(act(detail.id))
+  const unread = myAlerts().filter((n) => !n.read.includes(u.id)).length, P = projects(), shown = detail && act(detail.id) && canSee(act(detail.id)), docked = shown && !form && innerWidth >= 1024
   return (
     <UI.Provider value={ui}>
       <div className="min-h-dvh lg:grid lg:grid-cols-[232px_minmax(0,1fr)]">
@@ -80,16 +81,18 @@ export default function App() {
           <header className="z-10 flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-line bg-surface px-4 py-2.5 sm:px-6 lg:sticky lg:top-0">
             {P.length > 1 || can('projects') ? <Pick aria-label="Proyecto" className="max-w-[60vw] font-semibold" value={S.cur || ''} onChange={(e) => setProject(+e.target.value || null)} items={[...P.map((p) => [p.id, p.name]), ...(P.length > 1 ? [['', 'Todos los proyectos']] : [])]} add={can('projects') ? ['Nuevo proyecto', () => ui.go('proyectos?nuevo')] : null} /> : <b className="text-[17px] font-semibold">{P[0]?.name}</b>}
             <p className="ml-auto text-sm font-medium first-letter:uppercase">{fdl(S.day)}</p>
+            <Inbox show={show} setShow={setShow} />
           </header>
           {storageFull && <p role="alert" className="bg-gold px-4 py-2 text-sm font-medium text-navy sm:px-6">El navegador no tiene espacio para guardar más. Lo último que hiciste se perderá al cerrar la página.</p>}
-          <main className="mx-auto max-w-[1400px] p-4 pb-24 sm:p-6 sm:pb-24"><div key={`${hash}-${u.id}-${S.cur}`} className="screen"><Current arg={arg} /></div></main>
+          <main className="mx-auto max-w-[1400px] p-4 pb-24 sm:p-6 sm:pb-24"><div key={`${hash}-${u.id}-${S.cur}`} className="screen"><Current arg={arg} /></div><div id="view" /></main>
         </div>
       </div>
-      <Simulator live={live} setLive={setLive} toast={ui.toast} confirm={ui.confirm} />
+      <Notices show={show} shift={docked ? DOCK : 0} />
+      <Simulator shift={docked ? DOCK : 0} live={live} setLive={setLive} toast={ui.toast} confirm={ui.confirm} />
       {shown && <Detail key={detail.id} id={detail.id} tab={detail.tab} onClose={() => setDetail((d) => (d === detail ? null : d))} />}
       {form && <ActForm id={form.id} preset={form.preset} onClose={() => setForm(null)} />}
       {ask && <Modal title={ask.action} onClose={() => setAsk(null)}>{(close) => <><p>{ask.text}</p><div className="mt-5 flex gap-2"><button className="btn border-late bg-late text-white hover:border-late hover:brightness-110" onClick={() => { close(); ask.fn() }}>{ask.action}</button><button className="btn" autoFocus onClick={close}>Cancelar</button></div></>}</Modal>}
-      <div role="status" popover="manual" ref={(e) => { if (e) msg ? (e.hidePopover(), e.showPopover()) : e.hidePopover() }} className="fixed inset-auto bottom-5 left-1/2 m-0 max-w-[90vw] -translate-x-1/2 rounded-lg border-l-4 border-gold bg-navy px-4 py-3 text-sm font-medium text-white shadow-lg">{msg}</div>
+      <div role="status" popover="manual" ref={(e) => { if (e) msg ? (e.hidePopover(), e.showPopover()) : e.hidePopover() }} className="fixed inset-auto bottom-5 left-1/2 m-0 max-w-[90vw] -translate-x-1/2 rounded-lg lg:left-[256px] lg:max-w-[440px] lg:translate-x-0 border-l-4 border-gold bg-navy px-4 py-3 text-sm font-medium text-white shadow-lg">{msg}</div>
     </UI.Provider>
   )
 }
