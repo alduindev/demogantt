@@ -64,8 +64,8 @@ export function Tabs({ value, onChange, items, label }) {
 
 export const EV = { ok: 'done', obs: 'late', late: 'late', up: 'rev', agent: 'rev', prog: 'pro', mail: 'pro' }
 /** Últimos movimientos registrados en las actividades dadas. */
-export function Moves({ items }) {
-  const { open } = useUI(), L = moves(items)
+export function Moves({ items, max }) {
+  const { open } = useUI(), L = moves(items, max)
   if (!L.length) return <Empty>Todavía no hay movimientos.</Empty>
   return (
     <ul className="divide-y divide-line">{L.map((m) => (

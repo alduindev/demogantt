@@ -56,7 +56,7 @@ export const ACTS = D.acts.map(([f, s, n, name, own, st, en, av, blocks], id) =>
   const sec = D.secs[s], key = nrm(name)
   const bl = (blocks || []).map((t) => t.map(pd))
   const a = {
-    id, f, s, sec, n, name: name.replace(/^-\s*/, ''), key, own, av, bl,
+    id, f, s, sec, n, name: name.replace(/^-\s*/, ''), key, own: own.replace(/\s+,/g, ','), av, bl,
     st: st ? pd(st) : null, en: en ? pd(en) : null,
     dur: bl.reduce((t, [i, e]) => t + diff(i, e) + 1, 0),
     area: Object.keys(AREAS).find((k) => AREAS[k].includes(sec)) || 'Operaciones',

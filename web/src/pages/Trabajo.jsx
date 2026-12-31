@@ -9,15 +9,15 @@ export function Pendientes() {
   const u = me()
   const [sel, setSel] = useState(PEOPLE[0])
   const who = u.per || sel
-  const L = acts().filter((a) => a.ow.includes(who) && !S.a[a.id].v).sort((a, b) => (a.en || Infinity) - (b.en || Infinity))
-  const own = acts().filter((a) => a.ow.includes(who))
+  const own = acts().filter((a) => a.ow.includes(who) || (u.area && a.area === u.area)) // un área ve todo lo suyo
+  const L = own.filter((a) => !S.a[a.id].v).sort((a, b) => (a.en || Infinity) - (b.en || Infinity))
   const g = (...s) => L.filter((a) => s.includes(status(a)))
   const groups = [['Atender primero', g('late', 'risk')], ['En curso', g('pro')], ['Entregadas, esperan revisión', g('rev', 'apr')], ['Próximas', g('pend')], ['Sin fecha en el Gantt', g('nodate')]]
   return (
     <Page title={u.per ? 'Tus pendientes' : `Pendientes de ${who}`} sub={`${L.length} actividades por cerrar.`}
       actions={!u.per && <label className="text-sm text-mute">Responsable <select className="field ml-2 text-ink" value={sel} onChange={(e) => setSel(e.target.value)}>{PEOPLE.map((p) => <option key={p}>{p}</option>)}</select></label>}>
       {!L.length && <div className="panel"><Empty>No quedan actividades por cerrar.</Empty></div>}
-      <Panel title="Últimos movimientos"><Moves items={own} /></Panel>
+      <Panel title="Últimos movimientos"><Moves items={own} max={4} /></Panel>
       {groups.map(([t, A]) => A.length > 0 && <Group key={who + t} title={t} items={A} />)}
     </Page>
   )

@@ -104,11 +104,11 @@ export function effectiveness(L = acts()) {
   ]
 }
 
-/** Últimos movimientos de las actividades indicadas, del más reciente al más antiguo. */
+/** Último movimiento de cada actividad indicada, del más reciente al más antiguo. */
 export function moves(L, max = 6) {
   const ids = new Set(L.map((a) => a.id)), out = []
   for (let i = S.log.length - 1; i >= 0 && out.length < max; i--)
-    for (const [type, text, id] of [...S.log[i].ev].reverse()) if (ids.has(id) && out.length < max) out.push({ type, text, id, date: S.log[i].date })
+    for (const [type, text, id] of [...S.log[i].ev].reverse()) if (out.length < max && ids.delete(id)) out.push({ type, text, id, date: S.log[i].date })
   return out
 }
 
