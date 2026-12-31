@@ -30,19 +30,44 @@
   h1, h2 { font-stretch: 108%; }
   button:not(:disabled), select, summary { cursor: pointer; }
   :focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
-  @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+  dialog, [popover] {
+    transition: opacity .2s, transform .2s cubic-bezier(.2, .8, .3, 1), display .2s allow-discrete, overlay .2s allow-discrete;
+    opacity: 0; transform: translateY(8px);
+  }
+  dialog[open], [popover]:popover-open { opacity: 1; transform: none; @starting-style { opacity: 0; transform: translateY(8px); } }
+  dialog.side { transform: translateX(40px); }
+  dialog.side[open] { transform: none; @starting-style { transform: translateX(40px); } }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after, *::backdrop { transition: none !important; animation: none !important; } }
 }
 
+@keyframes enter { from { opacity: 0; transform: translateY(10px); } }
+@keyframes grow { from { transform: scaleX(0); } }
+@keyframes draw { from { stroke-dashoffset: 1; } }
+@keyframes pop { 40% { transform: scale(1.25); } }
+@keyframes pulse { 50% { opacity: .35; } }
+
 @layer components {
+  /* Cada animación marca un cambio: entrar a una pantalla, avanzar o recibir algo. */
+  .enter { animation: enter .3s cubic-bezier(.2, .8, .3, 1) backwards; }
+  .grow { transform-origin: left; animation: grow .7s cubic-bezier(.2, .8, .3, 1) backwards; transition: width .5s, flex-grow .5s, left .5s; }
+  .draw { stroke-dasharray: 1; animation: draw 1.1s ease-out backwards; }
+  .pop { animation: pop .35s; }
+  .live { animation: pulse 1.2s infinite; }
+  .avatar { @apply grid shrink-0 place-items-center rounded-full text-sm font-semibold; background: color-mix(in oklab, var(--c) 22%, white); color: color-mix(in oklab, var(--c) 55%, var(--color-ink)); }
   .panel { @apply bg-surface rounded-xl p-4 sm:p-5; }
   .chip {
     @apply inline-flex items-center rounded-md px-2 py-0.5 text-[13px] font-medium whitespace-nowrap;
     background: color-mix(in oklab, var(--c) 15%, transparent);
     color: color-mix(in oklab, var(--c) 60%, var(--color-ink));
   }
-  .btn { @apply inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border border-line bg-surface px-3.5 text-sm font-semibold hover:border-accent disabled:opacity-50; }
+  .btn { @apply inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border border-line bg-surface px-3.5 text-sm font-semibold transition hover:border-accent active:not-disabled:scale-97 disabled:opacity-50; }
   .btn-main { @apply border-accent bg-accent text-onaccent hover:brightness-110; }
   .field { @apply min-h-10 rounded-lg border border-line bg-surface px-3 text-sm; }
   .field-area { @apply w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm; }
+  .switch {
+    @apply relative h-5.5 w-10 shrink-0 cursor-pointer appearance-none rounded-full bg-[#7d90a5] transition-colors checked:bg-accent disabled:cursor-not-allowed disabled:opacity-50;
+    &::before { @apply absolute top-0.5 left-0.5 size-4.5 rounded-full bg-white transition-transform; content: ''; }
+    &:checked::before { transform: translateX(18px); }
+  }
   .link { @apply text-left font-medium underline-offset-2 hover:underline; }
 }

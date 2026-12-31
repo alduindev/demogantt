@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import { Plus, Trash2 } from 'lucide-react'
 import { MODES, PRIO, formatsOf, suggestReq } from '../lib/model.js'
-import { S, act, can, checkAct, defaultSup, delsOf, kids, makesCycle, removeAct, saveAct } from '../lib/engine.js'
-import { Field, Modal, Multi, Pick, useUI } from './kit.jsx'
+import { S, act, can, checkAct, defaultSup, delsOf, kids, makesCycle, removeAct, saveAct, saveArea, saveUser } from '../lib/engine.js'
+import { Choice, Field, Modal, Multi, Pick, useUI } from './kit.jsx'
 
 /** Alta y edición de actividades y subactividades. */
 export default function ActForm({ id, preset, onClose }) {
@@ -13,6 +13,8 @@ export default function ActForm({ id, preset, onClose }) {
   const [err, setErr] = useState('')
   const set = (p) => setF((x) => ({ ...x, ...p }))
   const setOut = (i, p) => set({ out: f.out.map((o, j) => (j === i ? { ...o, ...p } : o)) })
+  const made = (m, v) => { toast(/guardados/.test(m) ? `Se creó “${v}”.` : m); return /guardados/.test(m) ? v : null }
+  const newUser = (name) => made(saveUser(null, { name, mail: '', role: 'res', area: '', on: true, pr: 'all' }), name), newArea = (name) => made(saveArea(null, name, S.users.find((u) => u.on && u.role === 'ger' && !u.area)?.name || ''), name)
   const parent = a && kids(a).length > 0
   const others = S.acts.filter((x) => x.p === (a?.p ?? S.cur) && x.id !== id && x.id !== f.up && x.up !== id && (f.req.includes(x.id) || !makesCycle(id, [x.id]))).map((x) => [x.id, `${x.code} ${x.name}`])
   const secs = [...new Set(S.acts.filter((x) => x.area === f.area).map((x) => x.sec))]
@@ -21,15 +23,15 @@ export default function ActForm({ id, preset, onClose }) {
       <form className="grid gap-4 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); const bad = checkAct(f, id); if (bad) return setErr(bad); const r = saveAct(id, f); if (r.err) return setErr(r.err); close(); toast(a ? 'Cambios guardados.' : 'Actividad creada.'); open(r.id) }}>
         <Field label="Nombre" className="sm:col-span-2"><input className="field font-normal" value={f.name} autoFocus onChange={(e) => set({ name: e.target.value, ...(!a && f.out.length === 1 ? { out: [suggestReq(e.target.value)] } : {}) })} /></Field>
         <Field label="Descripción" className="sm:col-span-2"><textarea rows="2" className="field-area font-normal" value={f.desc} onChange={(e) => set({ desc: e.target.value })} /></Field>
-        <Field label="Área"><Pick value={f.area} disabled={!!up} onChange={(e) => set({ area: e.target.value, sec: e.target.value, ...(a ? {} : { sup: defaultSup(e.target.value) }) })} items={S.areas.map((x) => x.name)} /></Field>
+        <Field label="Área"><Pick create={can('admin') ? newArea : null} value={f.area} disabled={!!up} onChange={(e) => set({ area: e.target.value, sec: e.target.value, ...(a ? {} : { sup: defaultSup(e.target.value) }) })} items={S.areas.map((x) => x.name)} /></Field>
         <Field label="Frente"><input className="field font-normal" list="secs" value={f.sec} disabled={!!up} onChange={(e) => set({ sec: e.target.value })} /><datalist id="secs">{secs.map((s) => <option key={s} value={s} />)}</datalist></Field>
-        <div className="grid content-start gap-1.5 text-sm font-medium">Responsables<fieldset disabled={!can('assign')}><Multi label="responsables" value={f.own} onChange={(own) => set({ own })} empty="Sin asignar" items={S.users.filter((u) => u.on && u.role === 'res').map((u) => u.name)} /></fieldset></div>
-        <Field label="Suplente" hint="Recibe el aviso el día del vencimiento."><Pick value={f.sub || ''} disabled={!can('assign')} onChange={(e) => set({ sub: e.target.value })} items={[['', 'Sin suplente'], ...S.users.filter((u) => u.on && u.role === 'res' && !f.own.includes(u.name)).map((u) => u.name)]} /></Field>
+        <div className="grid content-start gap-1.5 text-sm font-medium">Responsables<fieldset className="min-w-0" disabled={!can('assign')}><Multi label="Responsables" create={can('admin') ? newUser : null} value={f.own} onChange={(own) => set({ own })} empty="Sin asignar" items={S.users.filter((u) => u.on && u.role === 'res').map((u) => u.name)} /></fieldset></div>
+        <Field label="Suplente" hint="Recibe el aviso el día del vencimiento."><Pick create={can('admin') ? newUser : null} value={f.sub || ''} disabled={!can('assign')} onChange={(e) => set({ sub: e.target.value })} items={[['', 'Sin suplente'], ...S.users.filter((u) => u.on && u.role === 'res' && !f.own.includes(u.name)).map((u) => u.name)]} /></Field>
         <Field label="Supervisor"><Pick value={f.sup} disabled={!can('assign')} onChange={(e) => set({ sup: e.target.value })} items={[['', 'Sin supervisor'], ...S.users.filter((u) => u.on && ['ger', 'coo'].includes(u.role)).map((u) => u.name)]} /></Field>
         <Field label="Inicio" hint={parent ? 'Se calcula con las subactividades.' : ''}><input type="date" className="field font-normal" disabled={parent} value={f.st} onChange={(e) => set({ st: e.target.value })} /></Field>
         <Field label="Fin"><input type="date" className="field font-normal" disabled={parent} value={f.en} onChange={(e) => set({ en: e.target.value })} /></Field>
-        <Field label="Prioridad"><Pick value={f.prio} onChange={(e) => set({ prio: e.target.value })} items={Object.entries(PRIO)} /></Field>
-        <label className="flex items-center gap-2 self-end pb-2 text-sm font-medium"><input type="checkbox" className="size-4 accent-(--color-accent)" checked={f.conf} onChange={(e) => set({ conf: e.target.checked })} />Información confidencial</label>
+        <Choice label="Prioridad" value={f.prio} onChange={(prio) => set({ prio })} items={Object.entries(PRIO)} />
+        <label className="flex items-center gap-2 self-end pb-2 text-sm font-medium"><input type="checkbox" className="switch" role="switch" checked={f.conf} onChange={(e) => set({ conf: e.target.checked })} />Información confidencial</label>
         <div className="grid gap-1.5 text-sm font-medium sm:col-span-2">Depende de<Multi label="actividades" value={f.req} onChange={(req) => set({ req })} empty="Ninguna actividad" items={others} /></div>
         {!parent && <fieldset className="grid gap-2 sm:col-span-2"><legend className="mb-1 text-sm font-medium">Entregables que se exigen para completarla</legend>
           {f.out.map((o, i) => (

@@ -9,8 +9,8 @@ import { Bar, Chip, Empty, Field, Modal, Page, Panel, Pick, XLSX, download, useU
 const template = () => download(writeXlsx([{ name: 'Gantt', head: ['Código', 'Actividad', 'Área', 'Responsable', 'Supervisor', 'Prioridad', 'Inicio', 'Fin', 'Avance %', 'Predecesoras', 'Actividad padre', 'Confidencial'], rows: [
   ['1', 'Reservar el recinto', 'Planeamiento', 'Ibarra', '', 'Alta', S.day, add(S.day, 14), 0, '', '', 'No'], ['2', 'Diseñar el plano', 'Operaciones', 'Turin, Ibarra', '', 'Media', add(S.day, 15), add(S.day, 40), 0, '1', '', 'No'], ['2.1', 'Medir el salón', 'Operaciones', 'Turin', '', 'Media', add(S.day, 15), add(S.day, 20), 0, '', '2', 'No']] }]), 'plantilla_gantt.xlsx', XLSX)
 
-export default function Proyectos() {
-  const { go } = useUI(), [form, setForm] = useState(null), [imp, setImp] = useState(null)
+export default function Proyectos({ arg }) {
+  const { go } = useUI(), [form, setForm] = useState(() => (arg === 'nuevo' && can('projects') ? {} : null)), [imp, setImp] = useState(null)
   const L = projects(), edit = can('projects')
   return (
     <Page title="Proyectos" sub="Cada proyecto tiene su cronograma, sus responsables y sus entregables."
@@ -27,7 +27,7 @@ export default function Proyectos() {
         )
       })}</div>
       {!L.length && <Panel><Empty>No tienes proyectos asignados.</Empty></Panel>}
-      {form && <Form p={form} onClose={() => setForm(null)} />}
+      {form && <Form p={form} onClose={() => { setForm(null); if (location.hash === '#proyectos?nuevo') go('proyectos') }} />}
       {imp && <Import pid={imp.pid} onClose={() => setImp(null)} />}
     </Page>
   )
@@ -44,7 +44,7 @@ function Form({ p, onClose }) {
         <Field label="Inicio"><input type="date" className="field font-normal" value={f.st} onChange={set('st')} /></Field><Field label="Fin"><input type="date" className="field font-normal" value={f.en} onChange={set('en')} /></Field>
         <Field label="Fecha del evento" hint="Opcional"><input type="date" className="field font-normal" value={f.event} onChange={set('event')} /></Field>
         <Field label="Coordinador"><Pick value={f.coord} onChange={set('coord')} items={[['', 'Por definir'], ...S.users.filter((u) => u.on && u.role === 'coo').map((u) => u.name)]} /></Field>
-        {p.id && <label className="flex items-center gap-2 text-sm font-medium sm:col-span-2"><input type="checkbox" className="size-4 accent-(--color-accent)" checked={f.off} onChange={(e) => setF({ ...f, off: e.target.checked })} />Archivar: deja de generar alertas y no suma en “Todos los proyectos”</label>}
+        {p.id && <label className="flex items-center gap-2 text-sm font-medium sm:col-span-2"><input type="checkbox" className="switch" role="switch" checked={f.off} onChange={(e) => setF({ ...f, off: e.target.checked })} />Archivar: deja de generar alertas y no suma en “Todos los proyectos”</label>}
         {err && <p role="alert" className="font-medium text-late sm:col-span-2">{err}</p>}
         <div className="flex gap-2 sm:col-span-2"><button className="btn btn-main">{p.id ? 'Guardar cambios' : 'Crear proyecto'}</button><button type="button" className="btn" onClick={close}>Cancelar</button></div>
       </form>

@@ -34,7 +34,7 @@ function Reception({ d, close }) {
       <Field label="Fecha de recepción"><input type="date" className="field font-normal" value={f.d} onChange={(e) => setF({ ...f, d: e.target.value })} /></Field>
       <Field label="Foto de evidencia"><input type="file" accept="image/*" className="text-sm font-normal" onChange={async (e) => { const x = e.target.files[0]; if (x) setF({ ...f, img: (await fileInfo(x)).img }) }} /></Field>
       <Field label="Observación"><input className="field font-normal" value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} /></Field>
-      <label className="flex items-center gap-2 text-sm font-medium"><input type="checkbox" className="size-4 accent-(--color-accent)" checked={f.ok} onChange={(e) => setF({ ...f, ok: e.target.checked })} />Recibido conforme</label>
+      <label className="flex items-center gap-2 text-sm font-medium"><input type="checkbox" className="switch" role="switch" checked={f.ok} onChange={(e) => setF({ ...f, ok: e.target.checked })} />Recibido conforme</label>
       <div className="flex gap-2"><button className="btn btn-main">Guardar recepción</button><button type="button" className="btn" onClick={close}>Cancelar</button></div>
     </form>
   )

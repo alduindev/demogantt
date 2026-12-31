@@ -1,5 +1,5 @@
-import { createContext, useContext, useEffect, useRef, useState } from 'react'
-import { X } from 'lucide-react'
+import { createContext, useContext, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
+import { CalendarDays, Check, ChevronDown, Plus, X } from 'lucide-react'
 import { STATUS, nrm } from '../lib/model.js'
 import { S, act, expected, progress, status } from '../lib/engine.js'
 import { fd, pct } from '../lib/dates.js'
@@ -10,6 +10,21 @@ export const useUI = () => useContext(UI)
 export const tone = (s) => ({ '--c': `var(--color-${s})` })
 export const Chip = ({ s, children }) => <span className="chip" style={tone(s)}>{children || STATUS[s]}</span>
 export const Dot = ({ s, className = '' }) => <i className={`inline-block size-2.5 shrink-0 rounded-full bg-(--c) ${className}`} style={tone(s)} />
+const HUES = ['accent', 'done', 'risk', 'rev', 'obs', 'late']
+const initials = (n) => n.split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase()
+/** Iniciales con un color fijo por persona. */
+export const Avatar = ({ name, className = 'size-9' }) => <span aria-hidden className={`avatar ${className}`} style={tone(HUES[[...name].reduce((t, c) => t + c.charCodeAt(0), 0) % HUES.length])}>{initials(name)}</span>
+/** Cifra que cuenta hasta su valor cuando aparece o cambia. */
+export function Num({ value }) {
+  const [v, setV] = useState(value), last = useRef(0)
+  useEffect(() => {
+    const a = last.current, t0 = performance.now(); last.current = value
+    if (a === value || matchMedia('(prefers-reduced-motion: reduce)').matches) return setV(value)
+    let id = requestAnimationFrame(function f(t) { const k = Math.min(1, Math.max(0, (t - t0) / 600)); setV(k < 1 ? Math.round(a + (value - a) * (1 - (1 - k) ** 3)) : value); if (k < 1) id = requestAnimationFrame(f) })
+    return () => { cancelAnimationFrame(id); setV(value) }
+  }, [value])
+  return v
+}
 export const Empty = ({ children }) => <p className="py-3 text-mute">{children}</p>
 export const Row = ({ label, value }) => <div className="flex items-baseline justify-between gap-4 py-1"><span>{label}</span><b className="font-semibold tabular-nums">{value}</b></div>
 
@@ -35,7 +50,7 @@ export function Panel({ title, note, action, className = '', children }) {
 export function Bar({ value, mark, s = 'accent', label }) {
   return (
     <div className="relative h-2 rounded-full bg-line" role="img" aria-label={label || `Avance ${pct(value)}`}>
-      <div className="h-full rounded-full bg-(--c)" style={{ ...tone(s), width: `${Math.max(0, Math.min(100, value))}%` }} />
+      <div className="grow h-full rounded-full bg-(--c)" style={{ ...tone(s), width: `${Math.max(0, Math.min(100, value))}%` }} />
       {mark != null && <i className="absolute -top-1 h-4 w-0.5 bg-ink" style={{ left: `calc(${Math.min(100, mark)}% - 1px)` }} title={`Planificado a hoy: ${pct(mark)}`} />}
     </div>
   )
@@ -44,7 +59,7 @@ export function Tabs({ value, onChange, items, label }) {
   return (
     <div className="flex flex-wrap gap-1.5" role="group" aria-label={label}>
       {items.map(([k, l, n]) => (
-        <button type="button" key={k} aria-pressed={value === k} onClick={() => onChange(k)} className="min-h-9 rounded-lg border border-line bg-surface px-3 text-sm font-medium hover:border-accent aria-pressed:border-navy aria-pressed:bg-navy aria-pressed:text-white">
+        <button type="button" key={k} aria-pressed={value === k} onClick={() => onChange(k)} className="min-h-9 rounded-lg border border-line bg-surface px-3 text-sm font-medium transition hover:border-accent active:scale-97 aria-pressed:border-navy aria-pressed:bg-navy aria-pressed:text-white">
           {l}{n != null && <span className="ml-1.5 tabular-nums opacity-75">{n}</span>}
         </button>
       ))}
@@ -52,7 +67,58 @@ export function Tabs({ value, onChange, items, label }) {
   )
 }
 export const Field = ({ label, hint, className = '', children }) => <label className={`grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-1.5 text-sm font-medium ${className}`}>{label}{children}{hint && <span className="font-normal text-mute">{hint}</span>}</label>
-export const Pick = ({ items, ...p }) => <select {...p} className={`field font-normal ${p.className || ''}`}>{items.map((x) => (Array.isArray(x) ? <option key={x[0]} value={x[0]}>{x[1]}</option> : <option key={x}>{x}</option>))}</select>
+/** Botón que abre un panel flotante. No mueve lo que hay alrededor y se ajusta a la pantalla. children: (cerrar) => contenido. */
+export function Pop({ trigger, label, className = 'field', disabled, onOpen, children }) {
+  const id = useId(), btn = useRef(null), box = useRef(null), [on, setOn] = useState(false), close = () => box.current?.hidePopover()
+  useLayoutEffect(() => {
+    if (!on) return
+    const r = btn.current.getBoundingClientRect(), e = box.current, below = innerHeight - r.bottom - 12, above = r.top - 12, up = below < 260 && above > below
+    Object.assign(e.style, { minWidth: `${Math.min(Math.max(r.width, 220), innerWidth - 16)}px`, maxHeight: `${Math.min(380, up ? above : below)}px`, top: up ? 'auto' : `${r.bottom + 4}px`, bottom: up ? `${innerHeight - r.top + 4}px` : 'auto' })
+    e.style.left = `${Math.max(8, Math.min(r.left, document.documentElement.clientWidth - e.offsetWidth - 8))}px`
+    const first = e.querySelector('input[type=search]') || e.querySelector('[aria-selected=true]') || e.querySelector('button, input')
+    first?.focus({ preventScroll: true }); if (first?.role === 'option') first.scrollIntoView({ block: 'nearest' })
+    const away = (x) => { if (!e.contains(x.target)) close() }
+    addEventListener('scroll', away, true); addEventListener('resize', close)
+    return () => { removeEventListener('scroll', away, true); removeEventListener('resize', close) }
+  }, [on])
+  const keys = (e) => {
+    if (e.key === 'Enter' && e.target.type === 'search') { e.preventDefault(); box.current.querySelector('[data-go]')?.click() }
+    if (!['ArrowDown', 'ArrowUp'].includes(e.key) || e.target.type === 'date') return
+    e.preventDefault()
+    const L = [...box.current.querySelectorAll('[data-go]')], n = L.indexOf(document.activeElement) + (e.key === 'ArrowDown' ? 1 : -1)
+    ;(L[n] || (n < 0 ? box.current.querySelector('input[type=search]') : null) || L[0])?.focus()
+  }
+  return (
+    <>
+      <button ref={btn} type="button" popoverTarget={id} disabled={disabled} aria-label={label} className={`inline-flex min-w-0 items-center justify-between gap-2 text-left disabled:opacity-60 ${className}`} onKeyDown={(e) => { if (e.key === 'ArrowDown') { e.preventDefault(); box.current.showPopover() } }}>{trigger}</button>
+      <div ref={box} id={id} popover="auto" onBeforeToggle={(e) => { const x = e.newState === 'open'; if (x) onOpen?.(); setOn(x) }} onKeyDown={keys} onClick={(e) => { if (!e.target.closest('button, input, label label')) e.preventDefault() }}
+        className="fixed inset-auto m-0 max-w-[min(400px,calc(100vw-16px))] flex-col overflow-hidden rounded-xl border border-line bg-surface p-1.5 text-sm font-normal text-ink shadow-[0_12px_32px_rgb(9_36_66/.18)] open:flex">{on && children(close)}</div>
+    </>
+  )
+}
+const Search = ({ q, setQ, label, create }) => <input type="search" className="field mb-1.5 w-full shrink-0" placeholder={create ? 'Buscar o escribir uno nuevo' : 'Buscar'} aria-label={`Buscar ${label || ''}`} value={q} onChange={(e) => setQ(e.target.value)} />
+const ROW = 'flex min-h-10 w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left hover:bg-bg focus-visible:bg-bg focus-visible:outline-offset-[-2px]'
+const canCreate = (create, q, opts) => create && q.trim() && !opts.some(([, l]) => nrm(l) === nrm(q))
+/** Elegir uno. Avisa como un select: onChange({ target: { value } }). ph: texto sin elección; add: [texto, acción]; create: (texto) => valor nuevo. */
+export function Pick({ items, value = '', onChange, className = '', ph, add, create, children, disabled, 'aria-label': label }) {
+  const [q, setQ] = useState(''), opts = items.map((x) => (Array.isArray(x) ? [String(x[0]), x[1]] : [String(x), x])), cur = opts.find(([k]) => k === String(value))
+  const shown = opts.filter(([, l]) => !q || nrm(l).includes(nrm(q))), text = (ph && !cur?.[0] ? ph : cur?.[1]) ?? 'Elegir', pick = (v, close) => { close(); if (v !== String(value)) onChange({ target: { value: v } }) }
+  return (
+    <Pop disabled={disabled} onOpen={() => setQ('')} label={label && `${label}: ${text}`} className={`${children ? '' : `field ${ph && cur?.[0] ? 'border-accent! font-medium' : ''}`} ${className}`} trigger={children || <><span className="truncate">{text}</span><ChevronDown size={16} aria-hidden className="shrink-0 text-mute" /></>}>{(close) => (
+      <>
+        {(opts.length > 8 || create) && <Search q={q} setQ={setQ} label={label} create={create} />}
+        <div role="listbox" aria-label={label} className="min-h-0 overflow-y-auto">
+          {shown.map(([k, l]) => <button key={k} type="button" role="option" data-go aria-selected={k === String(value)} onClick={() => pick(k, close)} className={`${ROW} aria-selected:font-semibold`}><span className="min-w-0 flex-1 wrap-anywhere">{l}</span>{k === String(value) && <Check size={16} aria-hidden className="shrink-0 text-accent" />}</button>)}
+          {!shown.length && !canCreate(create, q, opts) && <p className="px-2.5 py-2 text-mute">Sin resultados.</p>}
+        </div>
+        {canCreate(create, q, opts) && <button type="button" data-go className={`${ROW} font-semibold text-accent`} onClick={() => { const v = create(q.trim()); if (v != null) pick(String(v), close) }}><Plus size={16} aria-hidden />Crear “{q.trim()}”</button>}
+        {add && <div className="mt-1.5 shrink-0 border-t border-line pt-1.5"><button type="button" data-go className={`${ROW} font-semibold text-accent`} onClick={() => { close(); add[1]() }}>{add[2] || <Plus size={16} aria-hidden />}{add[0]}</button></div>}
+      </>
+    )}</Pop>
+  )
+}
+/** Opciones cortas a la vista, dentro de un formulario. */
+export const Choice = ({ label, className = '', ...p }) => <div className={`grid content-start gap-1.5 text-sm font-medium ${className}`}>{label}<Tabs label={label} {...p} /></div>
 
 /** Ventana modal. side: se abre como panel lateral. */
 export function Modal({ title, onClose, side, wide, children }) {
@@ -61,7 +127,7 @@ export function Modal({ title, onClose, side, wide, children }) {
   const close = () => ref.current.close()
   return (
     <dialog ref={ref} aria-label={title} onClose={(e) => e.target === ref.current && onClose()} onMouseDown={(e) => e.target === ref.current && close()}
-      className={`bg-surface text-ink backdrop:bg-black/40 ${side ? 'm-0 ml-auto h-dvh max-h-none w-full max-w-[600px]' : `m-auto max-h-[92dvh] w-[calc(100%-1.5rem)] rounded-xl ${wide ? 'max-w-[880px]' : 'max-w-[560px]'}`}`}>
+      className={`bg-surface text-ink backdrop:bg-black/40 ${side ? 'side m-0 ml-auto h-dvh max-h-none w-full max-w-[600px]' : `m-auto max-h-[92dvh] w-[calc(100%-1.5rem)] rounded-xl ${wide ? 'max-w-[880px]' : 'max-w-[560px]'}`}`}>
       <div className="p-5 sm:p-6">
         {!side && <div className="mb-4 flex items-start justify-between gap-3"><h2 className="text-xl font-bold">{title}</h2><button type="button" onClick={close} aria-label="Cerrar" className="-mt-1 -mr-2 grid size-10 place-items-center rounded-lg hover:bg-bg"><X size={20} /></button></div>}
         {typeof children === 'function' ? children(close) : children}
@@ -70,18 +136,18 @@ export function Modal({ title, onClose, side, wide, children }) {
   )
 }
 /** Selección de varios elementos con búsqueda. */
-export function Multi({ value, onChange, items, empty = 'Ninguno', label }) {
+export function Multi({ value, onChange, items, empty = 'Ninguno', label, create, disabled }) {
   const [q, setQ] = useState('')
   const opts = items.map((x) => (Array.isArray(x) ? x : [x, x])), name = Object.fromEntries(opts)
-  const shown = opts.filter(([k, l]) => value.includes(k) || !q || nrm(l).includes(nrm(q))).slice(0, 60)
+  const shown = opts.filter(([k, l]) => (!q && value.includes(k)) || !q || nrm(l).includes(nrm(q))).slice(0, 80)
   return (
-    <details className="rounded-lg border border-line font-normal">
-      <summary className="min-h-10 px-3 py-2 text-sm">{value.length ? value.map((v) => name[v] || v).join(', ') : empty}</summary>
-      <div className="border-t border-line p-2">
-        {opts.length > 8 && <input type="search" className="field mb-2 w-full" placeholder="Buscar" aria-label={`Buscar en ${label}`} value={q} onChange={(e) => setQ(e.target.value)} />}
-        <div className="grid max-h-44 overflow-auto">{shown.map(([k, l]) => <label key={k} className="flex items-start gap-2 rounded px-1.5 py-1.5 text-sm hover:bg-bg"><input type="checkbox" className="mt-0.5 size-4 accent-(--color-accent)" checked={value.includes(k)} onChange={(e) => onChange(e.target.checked ? [...value, k] : value.filter((v) => v !== k))} />{l}</label>)}</div>
-      </div>
-    </details>
+    <Pop disabled={disabled} onOpen={() => setQ('')} label={`${label}: ${value.length ? value.map((v) => name[v] || v).join(', ') : empty}`} className="field w-full font-normal" trigger={<><span className="line-clamp-2 py-1.5">{value.length ? value.map((v) => name[v] || v).join(', ') : empty}</span><ChevronDown size={16} aria-hidden className="shrink-0 text-mute" /></>}>{() => (
+      <>
+        {(opts.length > 8 || create) && <Search q={q} setQ={setQ} label={label} create={create} />}
+        <div className="min-h-0 overflow-y-auto">{shown.map(([k, l]) => <label key={k} className={ROW}><input type="checkbox" data-go className="size-4 shrink-0 accent-(--color-accent)" checked={value.includes(k)} onChange={(e) => onChange(e.target.checked ? [...value, k] : value.filter((v) => v !== k))} />{l}</label>)}</div>
+        {canCreate(create, q, opts) && <button type="button" data-go className={`${ROW} font-semibold text-accent`} onClick={() => { const v = create(q.trim()); if (v != null) { onChange([...value, v]); setQ('') } }}><Plus size={16} aria-hidden />Crear “{q.trim()}”</button>}
+      </>
+    )}</Pop>
   )
 }
 
@@ -119,12 +185,18 @@ export function applyFilters(L, f) {
 export function Filters({ f, set, L, search = true, extra }) {
   const own = [...new Set(L.flatMap((a) => a.own))].sort()
   return (
-    <div className="grid grid-cols-2 items-center gap-2 sm:flex sm:flex-wrap max-sm:[&>select]:w-full max-sm:[&>input]:col-span-2">
+    <div className="grid grid-cols-2 items-center gap-2 sm:flex sm:flex-wrap max-sm:[&>input]:col-span-2">
       {search && <input type="search" className="field min-w-0 flex-1 basis-56" placeholder="Buscar actividad o responsable" aria-label="Buscar" value={f.q} onChange={(e) => set({ q: e.target.value })} />}
-      <Pick aria-label="Área" value={f.area} onChange={(e) => set({ area: e.target.value })} items={[['', 'Todas las áreas'], ...S.areas.map((x) => x.name)]} />
-      <Pick aria-label="Responsable" value={f.who} onChange={(e) => set({ who: e.target.value })} items={[['', 'Todos los responsables'], ...own, ['-', 'Sin asignar']]} />
-      <Pick aria-label="Estado" value={f.st} onChange={(e) => set({ st: e.target.value })} items={[['', 'Todos los estados'], ...Object.entries(STATUS)]} />
-      <span className="col-span-2 flex items-center gap-1.5 text-sm text-mute max-sm:row-start-5">Del <input type="date" className="field min-w-0 flex-1 text-ink" aria-label="Desde" value={f.from} onChange={(e) => set({ from: e.target.value })} /> al <input type="date" className="field min-w-0 flex-1 text-ink" aria-label="Hasta" value={f.to} onChange={(e) => set({ to: e.target.value })} /></span>
+      <Pick aria-label="Área" ph="Área" value={f.area} onChange={(e) => set({ area: e.target.value })} items={[['', 'Todas las áreas'], ...S.areas.map((x) => x.name)]} />
+      <Pick aria-label="Responsable" ph="Responsable" value={f.who} onChange={(e) => set({ who: e.target.value })} items={[['', 'Todos los responsables'], ...own, ['-', 'Sin asignar']]} />
+      <Pick aria-label="Estado" ph="Estado" value={f.st} onChange={(e) => set({ st: e.target.value })} items={[['', 'Todos los estados'], ...Object.entries(STATUS)]} />
+      <Pop label="Fechas" className={`field ${f.from || f.to ? 'border-accent! font-medium' : ''}`} trigger={<><span className="truncate">{f.from && f.to ? `${fd(f.from)} a ${fd(f.to)}` : f.from ? `Desde ${fd(f.from)}` : f.to ? `Hasta ${fd(f.to)}` : 'Fechas'}</span><CalendarDays size={16} aria-hidden className="shrink-0 text-mute" /></>}>{(close) => (
+        <div className="grid gap-3 p-2">
+          <Field label="Desde"><input type="date" className="field font-normal" max={f.to || undefined} value={f.from} onChange={(e) => set({ from: e.target.value })} /></Field>
+          <Field label="Hasta"><input type="date" className="field font-normal" min={f.from || undefined} value={f.to} onChange={(e) => set({ to: e.target.value })} /></Field>
+          <div className="flex gap-2"><button type="button" className="btn btn-main min-h-9" onClick={close}>Listo</button>{(f.from || f.to) && <button type="button" className="btn min-h-9" onClick={() => set({ from: '', to: '' })}>Borrar fechas</button>}</div>
+        </div>
+      )}</Pop>
       {extra}
       {isFiltered(f) && <button className="btn" onClick={() => set(NOFILTER)}>Quitar filtros</button>}
     </div>

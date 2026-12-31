@@ -4,7 +4,7 @@ import { PRIO } from '../lib/model.js'
 import { S, act, askExtension, askUpdate, can, canReg, canSee, delsOf, expected, fixInc, kids, lag, missing, nexts, outOk, paused, project, progress, riskWhy, saveDaily, settleExt, status } from '../lib/engine.js'
 import { impact, isCritical, slackMap } from '../lib/analysis.js'
 import { diff, fd, fdy, pct, plural } from '../lib/dates.js'
-import { Bar, Chip, Empty, Field, Modal, Pick, Tabs, useUI } from './kit.jsx'
+import { Bar, Chip, Choice, Empty, Field, Modal, Tabs, useUI } from './kit.jsx'
 import { Outs } from './Deliver.jsx'
 
 function situation(a, s) {
@@ -14,7 +14,7 @@ function situation(a, s) {
   if (s === 'obs') return 'Un entregable fue observado o rechazado. Hay que presentar una versión corregida.'
   if (s === 'nodate') return `Falta completar: ${missing(a).join(', ')}.`
   if (s === 'pend') return `Empieza el ${fdy(a.st)}.`
-  if (s === 'late') return `Venció hace ${plural(-left, 'día', 'días')}. ${need ? `Faltan aprobar ${plural(need, 'entregable', 'entregables')}.` : ''}`
+  if (s === 'late') return `Venció hace ${plural(-left, 'día', 'días')}. ${need ? `${need === 1 ? 'Falta' : 'Faltan'} aprobar ${plural(need, 'entregable', 'entregables')}.` : ''}`
   if (paused(a)) return `En pausa según el Gantt. Se retoma el ${fd(a.bl.find(([i]) => i > S.day)[0])}.`
   return `${left ? `Quedan ${plural(left, 'día', 'días')}` : 'Vence hoy'}. ${s === 'risk' ? { block: 'Tiene un bloqueo abierto.', gap: 'Va muy por debajo de lo previsto.', near: 'Falta presentar todos sus entregables.' }[riskWhy(a)] || 'Una subactividad necesita atención.' : 'Va según lo previsto.'}`
 }
@@ -27,7 +27,7 @@ export function DailyForm({ a, onDone }) {
     <form className="grid gap-3 rounded-lg bg-bg p-4" onSubmit={(e) => { e.preventDefault(); const m = saveDaily(a, f); toast(m); if (/guardado/.test(m)) { set({ done: '', todo: '', kind: '', inc: '', why: '', next: '', evid: '' }); onDone?.() } }}>
       <Field label={`Avance: ${f.prog}%`}><input type="range" min="0" max="100" step="5" value={f.prog} onChange={(e) => set({ prog: +e.target.value })} className="accent-(--color-accent)" /></Field>
       <div className="grid gap-3 sm:grid-cols-2">{T('done', 'Qué se hizo', 'Actividades realizadas')}{T('todo', 'Qué falta', 'Actividades pendientes')}</div>
-      <Field label="¿Hubo una dificultad?"><Pick value={f.kind} onChange={(e) => set({ kind: e.target.value })} items={[['', 'No'], ['Incidencia', 'Sí, una incidencia'], ['Bloqueo', 'Sí, un bloqueo que impide avanzar']]} /></Field>
+      <Choice label="¿Hubo una dificultad?" value={f.kind} onChange={(kind) => set({ kind })} items={[['', 'No'], ['Incidencia', 'Una incidencia'], ['Bloqueo', 'Un bloqueo']]} />
       {f.kind && T('inc', `Describe ${f.kind === 'Bloqueo' ? 'el bloqueo' : 'la incidencia'}`)}
       {(f.kind || ['late', 'risk'].includes(status(a))) && T('why', 'Motivo del retraso', 'Opcional')}
       <div className="grid gap-3 sm:grid-cols-2">{T('next', 'Próxima acción')}<Field label="Evidencia" hint={f.evid}><input type="file" className="text-sm font-normal" onChange={(e) => set({ evid: e.target.files[0]?.name || '' })} /></Field></div>

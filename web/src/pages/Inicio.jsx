@@ -1,9 +1,10 @@
 import { useMemo } from 'react'
+import { CircleCheck, Clock, FileText, Flag, ListChecks, TrendingUp } from 'lucide-react'
 import { DSTATUS } from '../lib/model.js'
 import { S, act, can, canJudge, getVersion, isMine, leaves, me, pendingExts, project, settleExt, status, summary, visible } from '../lib/engine.js'
 import { advice, attention, byArea, byOwner, curve, dueWithin, isCritical, kpis, riskLevel, slackMap } from '../lib/analysis.js'
 import { diff, fd, fdl, pct, plural } from '../lib/dates.js'
-import { ActLink, ActList, Chip, Empty, Filters, Panel, applyFilters, isFiltered, useFilters, useUI } from '../ui/kit.jsx'
+import { ActLink, ActList, Chip, Dot, Empty, Filters, Num, Panel, applyFilters, isFiltered, tone, useFilters, useUI } from '../ui/kit.jsx'
 import { Compliance, Kpis, SCurve, StatusBar } from '../ui/charts.jsx'
 import { Version } from '../ui/Deliver.jsx'
 
@@ -16,17 +17,11 @@ export default function Inicio() {
   const L = applyFilters(all, f), k = summary(L), att = attention(L), due = dueWithin(L, 14), slack = slackMap(), crit = L.filter((a) => isCritical(a, slack)).sort((a, b) => (a.en < b.en ? -1 : 1))
   const ids = new Set(L.map((a) => a.id)), wait = S.dels.filter((d) => d.st === 'rev' && ids.has(d.act)), mine = wait.filter((d) => canJudge(act(d.act))), exts = pendingExts(L)
   const p = project(S.cur), risk = riskLevel(L), exact = !f.q && !f.who && !f.st && !f.from && !f.to && u.pr === 'all' && can('conf'), tips = advice(L), dif = Math.round(k.real) - Math.round(k.plan)
-  const facts = [[k.n, 'actividades'], [k.c.done, 'cumplidas'], [k.c.pend + k.c.nodate, 'pendientes o sin datos'], [wait.length, 'entregables por revisar'], [crit.length, 'críticas']]
+  const facts = [[k.n, 'actividades', ListChecks, 'accent', 'gantt'], [k.c.done, 'cumplidas', CircleCheck, 'done', 'gantt?done'], [k.c.pend + k.c.nodate, 'pendientes o sin datos', Clock, 'pend', 'gantt?pend'], [wait.length, 'entregables por revisar', FileText, 'rev', 'entregables?rev'], [crit.length, 'críticas', Flag, 'late', 'gantt']]
   return (
     <div className="grid gap-4">
-      <header className="grid gap-5 pb-1 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end">
-        <div>
-          <p className="text-mute">{p ? p.name : 'Todos los proyectos'}{p?.event && p.event > S.day ? `, faltan ${diff(S.day, p.event)} días para el evento` : ''}</p>
-          <h1 className="max-w-[24ch] text-3xl leading-tight font-bold text-balance sm:text-[40px]" style={{ fontStretch: '112%' }}>{title(k.c)}</h1>
-          <p className="mt-2 flex flex-wrap items-center gap-2">Riesgo del proyecto <Chip s={risk.s}>{risk.l}</Chip></p>
-        </div>
-        <ul className="flex flex-wrap gap-x-8 gap-y-3">{facts.map(([n, l]) => <li key={l}><b className="block text-2xl leading-tight font-semibold tabular-nums">{n}</b><span className="text-sm text-mute">{l}</span></li>)}</ul>
-      </header>
+      <Hero p={p} over={p ? p.name : 'Todos los proyectos'} title={title(k.c)}><p className="mt-3 flex flex-wrap items-center gap-2 text-white/85">Riesgo del proyecto <span className="chip bg-white! text-ink!"><Dot s={risk.s} className="mr-1.5" />{risk.l}</span></p></Hero>
+      <Facts items={facts} />
       <Filters f={f} set={set} L={all} search={false} />
       {!L.length && <Panel><Empty>{isFiltered(f) ? 'Ninguna actividad coincide con los filtros.' : 'Este proyecto aún no tiene actividades. Impórtalas desde Excel en Proyectos o créalas en el Cronograma Gantt.'}</Empty></Panel>}
       {L.length > 0 && <>
@@ -34,7 +29,7 @@ export default function Inicio() {
           <Panel title="Avance planificado y real" note={dif ? `${plural(Math.abs(dif), 'punto', 'puntos')} por ${dif > 0 ? 'encima' : 'debajo'} de lo previsto` : 'Según lo previsto'}><SCurve data={curve(L, f.area, exact)} event={p?.event} />{!exact && <p className="text-sm text-mute">Con estos filtros solo se conoce el avance real de hoy.</p>}</Panel>
           <Panel title="Qué recomienda el asistente" note="Claude, simulado">{tips.length ? <ul className="divide-y divide-line">{tips.slice(0, 5).map((r) => <li key={r.t} className="py-2.5">{r.ids.length === 1 ? <button className="link font-normal" onClick={() => open(r.ids[0])}>{r.t}</button> : r.t}</li>)}</ul> : <Empty>No hay desviaciones que corregir.</Empty>}<button className="btn mt-2" onClick={() => go('asistente')}>Preguntar al asistente</button></Panel>
         </div>
-        <Panel title="Indicadores del plan" note={`${kpis(L).filter((x) => x.ok).length} de 6 en meta`}><Kpis rows={kpis(L)} /></Panel>
+        <Panel title="Indicadores del plan" note={`${kpis(L).filter((x) => x.ok).length} de 6 en meta`}><Kpis wide rows={kpis(L)} /></Panel>
         <Panel title="Actividades por estado" note="Toca un estado para filtrar"><StatusBar c={k.c} n={k.n} picked={f.st} onPick={(s) => set({ st: f.st === s ? '' : s })} /></Panel>
         <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
           <div className="grid gap-4">
@@ -53,16 +48,30 @@ export default function Inicio() {
     </div>
   )
 }
+/** Portada con los colores de la CCL y la cuenta regresiva al evento. */
+function Hero({ p, over, title, children }) {
+  const left = p?.event ? diff(S.day, p.event) : null, done = p?.event ? Math.max(0, Math.min(100, (100 * diff(p.st, S.day)) / (diff(p.st, p.event) || 1))) : 0
+  return (
+    <header className="grid items-center gap-x-10 gap-y-6 rounded-xl bg-navy p-5 text-white sm:p-7 lg:grid-cols-[minmax(0,1fr)_300px]">
+      <div><p className="text-white/80">{over}</p><h1 className="mt-1 text-[26px] leading-tight font-bold text-balance sm:text-[34px]">{title}</h1>{children}</div>
+      {left != null && <div>
+        <p className="flex items-baseline gap-2.5">{left > 0 ? <><b className="text-5xl leading-none font-bold text-gold tabular-nums" style={{ fontStretch: '115%' }}><Num value={left} /></b>{left === 1 ? 'día para el evento' : 'días para el evento'}</> : <b className="text-2xl font-bold text-gold">{left ? 'El evento ya empezó' : 'El evento es hoy'}</b>}</p>
+        <div className="relative mt-4 h-2 rounded-full bg-white/20"><i className="grow block h-full rounded-full bg-gold" style={{ width: `${done}%` }} /></div>
+        <p className="mt-2 flex justify-between text-sm text-white/80"><span>{fd(p.st)}</span><span>{fd(p.event)}</span></p>
+      </div>}
+    </header>
+  )
+}
+/** Cifras del encabezado, en columnas iguales. [número, texto, ícono, color, ruta] */
+const Facts = ({ items }) => <ul className="grid grid-cols-2 gap-3 sm:grid-cols-[repeat(auto-fit,minmax(170px,1fr))]">{items.map(([n, l, Icon, c, to]) => <li key={l} className="max-sm:last:odd:col-span-2"><a href={`#${to}`} className="flex h-full items-center gap-3 rounded-xl border border-transparent bg-surface p-3.5 transition hover:border-accent"><span className="avatar size-10" style={tone(c)}><Icon size={20} aria-hidden /></span><span className="min-w-0"><b className="block text-2xl leading-tight font-semibold tabular-nums">{typeof n === 'number' ? <Num value={n} /> : n}</b><span className="block text-sm leading-snug text-mute">{l}</span></span></a></li>)}</ul>
 /** Inicio del responsable: qué hacer hoy. */
 function Own({ all, u }) {
   const { go } = useUI(), L = all.filter((a) => isMine(a, u)), going = leaves(L).filter((a) => ['pro', 'rev'].includes(status(a))), next = leaves(L).filter((a) => status(a) === 'pend').sort((a, b) => (a.st < b.st ? -1 : 1)), loose = leaves(L).filter((a) => status(a) === 'nodate').sort((a, b) => b.prog - a.prog), k = summary(L), att = attention(L), due = dueWithin(L, 14).filter((a) => !att.includes(a))
   const ids = new Set(L.map((a) => a.id)), D = S.dels.filter((d) => ids.has(d.act)).slice(0, 5)
   return (
     <div className="grid gap-4">
-      <header className="flex flex-wrap items-end justify-between gap-5 pb-1">
-        <div><p className="text-mute">{u.name}, {fdl(S.day)}</p><h1 className="max-w-[24ch] text-3xl leading-tight font-bold text-balance sm:text-[40px]" style={{ fontStretch: '112%' }}>{att.length ? `Tienes ${plural(att.length, 'actividad por atender', 'actividades por atender')}` : k.c.pro ? 'Vas al día' : 'No tienes nada urgente'}</h1></div>
-        <ul className="flex flex-wrap gap-x-8 gap-y-3">{[[k.n, 'a tu cargo'], [k.c.done, 'cumplidas'], [k.c.rev, 'en revisión'], [k.comply == null ? 'Sin datos' : pct(k.comply), 'de lo previsto a hoy']].map(([n, l]) => <li key={l}><b className="block text-2xl leading-tight font-semibold tabular-nums">{n}</b><span className="text-sm text-mute">{l}</span></li>)}</ul>
-      </header>
+      <Hero p={project(S.cur)} over={`${u.name}, ${fdl(S.day)}`} title={att.length ? `Tienes ${plural(att.length, 'actividad por atender', 'actividades por atender')}` : k.c.pro ? 'Vas al día' : 'No tienes nada urgente'} />
+      <Facts items={[[k.n, 'a tu cargo', ListChecks, 'accent', 'mias'], [k.c.done, 'cumplidas', CircleCheck, 'done', 'mias'], [k.c.rev, 'en revisión', FileText, 'rev', 'entregables?rev'], [k.comply == null ? 'Sin datos' : pct(k.comply), 'de lo previsto a hoy', TrendingUp, 'risk', 'seguimiento']]} />
       <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
         <div className="grid gap-4"><Panel title="Atender primero" note={att.length || null}><ActList items={att} empty="Nada vencido, observado ni en riesgo." /></Panel>{due.length > 0 && <Panel title="Próximos vencimientos" note="14 días"><ActList items={due} /></Panel>}<Panel title="En curso" note={going.length || null}><ActList items={going} empty="No tienes actividades en curso." /></Panel>{next.length > 0 && <Panel title="Por empezar" note={next.length}><ActList items={next} max={4} /></Panel>}{loose.length > 0 && <Panel title="Sin fecha en el Gantt" note={loose.length}><ActList items={loose} max={5} /></Panel>}</div>
         <div className="grid gap-4"><Panel title="Avance de hoy"><p className="mb-3">Registra qué hiciste, qué falta y si algo te bloquea.</p><button className="btn btn-main" onClick={() => go('seguimiento')}>Registrar avance</button></Panel>

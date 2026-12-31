@@ -52,8 +52,8 @@ export default function Gantt({ arg }) {
       <Filters f={f} set={set} L={all} />
       <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
         <div className="flex rounded-lg border border-line bg-surface p-0.5" role="group" aria-label="Escala">{Object.entries(ZOOM).map(([k, [l]]) => <button key={k} aria-pressed={zoom === k} onClick={() => setZoom(k)} className="min-h-9 rounded-md px-3 font-medium aria-pressed:bg-navy aria-pressed:text-white">{l}</button>)}</div>
-        <label className="flex min-h-9 items-center gap-2"><input type="checkbox" className="size-4 accent-(--color-accent)" checked={crit} onChange={(e) => setCrit(e.target.checked)} />Solo críticas</label>
-        <label className="flex min-h-9 items-center gap-2"><input type="checkbox" className="size-4 accent-(--color-accent)" checked={deps} onChange={(e) => setDeps(e.target.checked)} />Ver dependencias</label>
+        <label className="flex min-h-9 items-center gap-2"><input type="checkbox" className="switch" role="switch" checked={crit} onChange={(e) => setCrit(e.target.checked)} />Solo críticas</label>
+        <label className="flex min-h-9 items-center gap-2"><input type="checkbox" className="switch" role="switch" checked={deps} onChange={(e) => setDeps(e.target.checked)} />Ver dependencias</label>
         <span className="flex gap-3 sm:ml-auto"><button className="link" onClick={() => toggleAll(true)}>Abrir todo</button><button className="link" onClick={() => toggleAll(false)}>Cerrar todo</button></span>
       </div>
       {!rows.length ? <div className="panel"><Empty>{narrow ? 'Ninguna actividad coincide. Prueba con otro filtro.' : 'Aún no hay actividades en este proyecto.'}</Empty></div> : (
