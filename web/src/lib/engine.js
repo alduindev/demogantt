@@ -1,346 +1,416 @@
-// Estado y reglas del seguimiento. El avance diario es una simulación: ver step().
-import { ACTS, FAIRS, AREAS, STATUS, SCHED, USERS, ROLES, EXT, T0, CUT, nrm } from './catalog.js'
-import { pd, iso, add, diff, fd, fdl, plural } from './dates.js'
+// Estado de la plataforma: consultas, reglas y acciones con sus permisos.
+import { add, diff, dow, fd, pct, plural, valid } from './dates.js'
+import { DSTATUS, EXT, OPEN, PRIO, PROJECT, START, STATUS, areaOf, baseActs, baseAreas, basePerms, baseRules, baseUsers, nrm, people, suggestReq, supervisorOf } from './model.js'
+import { step } from './sim.js'
 
-const KEY = 'ccl-se-v5'
+const KEY = 'ccl-se-v11'
 export let S = null
-let version = 0
+export let storageFull = false
+let version = 0, dirty = true, IX = null
 const subs = new Set()
 export const subscribe = (fn) => (subs.add(fn), () => subs.delete(fn))
 export const getVersion = () => version
-function commit() {
-  try { localStorage.setItem(KEY, JSON.stringify(S)) } catch { /* sin almacenamiento: la sesión sigue en memoria */ }
+export function commit() {
+  try { localStorage.setItem(KEY, JSON.stringify(S)); storageFull = false } catch { storageFull = true }
   version++
   subs.forEach((f) => f())
 }
 
-function rnd() {
-  S.r = (S.r + 0x6d2b79f5) | 0
-  let t = S.r
-  t = Math.imul(t ^ (t >>> 15), t | 1)
-  t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
-  return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+/* ---------- índices ---------- */
+export const touch = () => { dirty = true }
+function ix() {
+  if (!dirty && IX) return IX
+  const by = new Map(S.acts.map((a) => [a.id, a])), kids = new Map(), next = new Map(), dels = new Map()
+  const push = (m, k, v) => (m.has(k) ? m.get(k).push(v) : m.set(k, [v]))
+  for (const a of S.acts) { if (a.up) push(kids, a.up, a); for (const r of a.req) push(next, r, a) }
+  for (const d of S.dels) push(dels, d.act, d) // de la más reciente a la más antigua
+  dirty = false
+  return (IX = { by, kids, next, dels })
 }
+export const act = (id) => ix().by.get(id)
+export const kids = (a) => ix().kids.get(a.id) || []
+export const nexts = (a) => ix().next.get(a.id) || []
+export const delsOf = (a, out) => { const L = ix().dels.get(a.id) || []; return out == null ? L : L.filter((d) => d.out === out) }
+export const project = (id) => S.projects.find((p) => p.id === id)
 
-/* ---------- consultas ---------- */
-export const now = () => pd(S.day)
-export const acts = (f) => (f ? ACTS.filter((a) => a.f === f) : ACTS)
-export const fairKeys = () => Object.keys(FAIRS)
-export const st = (a) => S.a[a.id]
+/* ---------- usuarios y permisos ---------- */
+export const me = () => S.users.find((u) => u.id === S.u && u.on)
+export const can = (p, u = me()) => !!u && !!S.perms[u.role][p]
+export const names = (role) => S.users.filter((u) => u.on && u.role === role).map((u) => u.name)
+const inProject = (u, p) => u.pr === 'all' || u.pr.includes(p)
+export const isMine = (a, u = me()) => !!u && (a.own.includes(u.name) || a.sup === u.name)
+export const canSee = (a, u = me()) => !!u && inProject(u, a.p) && ((can('all', u) && (!a.conf || can('conf', u))) || isMine(a, u))
+export const canReg = (a) => { const u = me(); return !!u && !a.done && !kids(a).length && (can('any') || (can('own') && isMine(a, u))) }
+export const canJudge = (a, u = me()) => can('approve', u) && canSee(a, u) && (!u.area || u.area === a.area)
+export const projects = () => S.projects.filter((p) => me() && inProject(me(), p.id))
+/** Actividades que el usuario puede ver en el proyecto elegido arriba. */
+export const visible = () => S.acts.filter((a) => canSee(a) && (S.cur ? a.p === S.cur : !project(a.p).off))
+export const leaves = (L) => L.filter((a) => !kids(a).length)
 
-/** Avance esperado (0 a 100) contando solo los días programados, sin las pausas. */
-export function expected(a, t = now()) {
+/* ---------- avance y estado ---------- */
+/** Avance esperado (0 a 100). Las pausas del Gantt no suman. */
+export function expected(a, t = S.day) {
   if (!a.st) return null
   if (t < a.st) return 0
   if (t >= a.en) return 100
-  return (100 * a.bl.reduce((n, [i, f]) => (t < i ? n : n + diff(i, t < f ? t : f) + 1), 0)) / a.dur
+  let total = 0, past = 0
+  for (const [i, f] of a.bl) { total += diff(i, f) + 1; if (t >= i) past += diff(i, t < f ? t : f) + 1 }
+  return (100 * past) / total
 }
-export const paused = (a, t = now()) => !!a.st && t > a.st && t < a.en && !a.bl.some(([i, f]) => t >= i && t <= f)
+export const paused = (a, t = S.day) => !!a.st && t > a.st && t < a.en && !a.bl.some(([i, f]) => t >= i && t <= f)
+export const progress = (a) => { const K = kids(a); return K.length ? K.reduce((n, k) => n + progress(k), 0) / K.length : a.prog }
+export const lastDel = (a, out) => delsOf(a, out)[0]
+const received = (a, o) => !['fis', 'mix'].includes(o.mode) || !!lastDel(a, o.id)?.phys?.ok
+export const outOk = (a, o) => lastDel(a, o.id)?.st === 'ok' && received(a, o)
+export const blocked = (a) => S.daily.some((d) => d.act === a.id && d.kind === 'Bloqueo' && !d.fixed)
+export const isActive = (a) => !!a.st && a.st <= S.day && !a.done
 
 export function status(a) {
-  const x = S.a[a.id]
-  if (x.v) return 'done'
-  if (x.r === 2) return 'apr'
-  if (x.r) return 'rev'
+  if (a.done) return 'done'
+  const K = kids(a)
+  if (!K.length) {
+    const last = a.out.map((o) => lastDel(a, o.id)?.st)
+    if (last.length && last.every((s) => s === 'ok' || s === 'rev') && last.includes('rev')) return 'rev'
+    if (a.en && S.day > a.en) return 'late'
+    if (last.some((s) => s === 'obs' || s === 'rej')) return 'obs'
+  } else if (a.en && S.day > a.en) return 'late'
   if (!a.en) return 'nodate'
-  const t = now()
-  if (t > a.en) return 'late'
-  if (t < a.st) return 'pend'
-  return expected(a, t) - x.p >= 15 ? 'risk' : 'pro'
+  const p = progress(a)
+  if (S.day < a.st && !p) return 'pend'
+  if (expected(a) - p >= S.rules.risk || blocked(a)) return 'risk'
+  return diff(S.day, a.en) <= S.rules.lead ? 'soon' : 'pro'
 }
 export function summary(L) {
-  const c = Object.fromEntries(Object.keys(STATUS).map((k) => [k, 0]))
-  let se = 0, sp = 0, sa = 0
-  for (const a of L) {
+  const c = Object.fromEntries(Object.keys(STATUS).map((k) => [k, 0])), F = leaves(L)
+  let plan = 0, real = 0, dated = 0, e = 0, got = 0
+  for (const a of F) {
     c[status(a)]++
-    const e = expected(a), p = S.a[a.id].p
-    sa += p
-    if (e > 0) { se += e; sp += Math.min(p, e) }
+    if (!a.st) continue
+    const x = expected(a)
+    dated++; plan += x; real += a.prog
+    if (x > 0) { e += x; got += Math.min(a.prog, x) }
   }
-  return { n: L.length, c, plan: se ? (100 * sp) / se : null, progress: L.length ? sa / L.length : 0 }
+  return { n: F.length, c, dated, plan: dated ? plan / dated : 0, real: dated ? real / dated : 0, comply: e ? (100 * got) / e : null }
 }
-/** Retrasadas primero, luego en riesgo; dentro de cada grupo, la mayor desviación. */
-export function attention(L) {
-  const gap = (a) => expected(a) - S.a[a.id].p
-  return L.map((a) => ({ a, s: status(a) })).filter((x) => x.s === 'late' || x.s === 'risk')
-    .sort((x, y) => (x.s === y.s ? gap(y.a) - gap(x.a) : x.s === 'late' ? -1 : 1)).map((x) => x.a)
-}
-export const dueWithin = (L, days) => L.filter((a) => !S.a[a.id].v && a.en && a.en >= now() && diff(now(), a.en) <= days).sort((a, b) => a.en - b.en)
-export const docsOf = (L) => { const ids = new Set(L.map((a) => a.id)); return S.docs.filter((d) => ids.has(d.act)) }
-export const criterion = (a) => `Archivo ${a.tool} con los requisitos completos y aprobación de ${a.apv}.`
-
-export function recommendations(L = acts()) {
-  const R = [], att = attention(L), late = att.filter((a) => status(a) === 'late'), risk = att.filter((a) => status(a) === 'risk')
-  if (late.length) {
-    const by = {}
-    late.forEach((a) => (by[a.own] = (by[a.own] || 0) + 1))
-    const [who, n] = Object.entries(by).sort((a, b) => b[1] - a[1])[0]
-    R.push(`Dar apoyo a ${who}: tiene ${plural(n, 'actividad vencida', 'actividades vencidas')}.`)
-  }
-  if (risk.length) R.push(`Pedir avance de ${plural(risk.length, 'actividad en riesgo', 'actividades en riesgo')}, empezando por “${risk[0].name}”.`)
-  const obs = docsOf(L).filter((d) => d.st === 'obs' && !S.a[d.act].v && !S.a[d.act].r)
-  if (obs.length) R.push(`Corregir ${plural(obs.length, 'documento no conforme', 'documentos no conformes')}.`)
-  const nd = L.filter((a) => status(a) === 'nodate')
-  if (nd.length) R.push(`Poner fecha a ${plural(nd.length, 'actividad', 'actividades')} que el Gantt no programa.`)
-  const ar = Object.keys(AREAS).map((n) => [n, summary(L.filter((a) => a.area === n)).plan]).filter((x) => x[1] != null).sort((a, b) => a[1] - b[1])[0]
-  if (ar && ar[1] < 95) R.push(`Reforzar ${ar[0]}: lleva ${Math.round(ar[1])}% de lo previsto a la fecha.`)
-  return R
-}
-
-export function effectiveness(L = acts()) {
-  const done = L.filter((a) => S.a[a.id].v), late = L.filter((a) => status(a) === 'late'), docs = docsOf(L)
-  const first = docs.filter((d) => d.try === 1 && (d.st === 'ok' || d.st === 'obs'))
-  const ontime = done.filter((a) => !a.en || pd(S.a[a.id].d) <= a.en).length
-  const okDocs = new Set(docs.filter((d) => d.st === 'ok').map((d) => d.act))
-  const linked = done.filter((a) => okDocs.has(a.id)).length
-  const share = (n, t) => (t ? (100 * n) / t : null)
-  return [
-    ['Planificación', 'Actividades con fecha y responsable', share(L.filter((a) => a.st && a.own !== 'Sin asignar').length, L.length), 100, '%'],
-    ['Ejecución', 'Actividades cerradas dentro del plazo', share(ontime, done.length + late.length), 95, '%'],
-    ['Documentación', 'Actividades cerradas con entregable', share(linked, done.length), 100, '%'],
-    ['Calidad', 'Entregables conformes en la primera revisión', share(first.filter((d) => d.st === 'ok').length, first.length), 85, '%'],
-    ['Comunicación', 'Alertas atendidas en 24 horas', share(S.st.a24, S.st.al), 90, '%'],
-    ['Riesgos', 'Actividades críticas vencidas', late.filter((a) => a.deps.length || a.area === 'Documentaria').length, 0, 'n'],
-  ]
-}
-
-/** Último movimiento de cada actividad indicada, del más reciente al más antiguo. */
-export function moves(L, max = 6) {
-  const ids = new Set(L.map((a) => a.id)), out = []
-  for (let i = S.log.length - 1; i >= 0 && out.length < max; i--)
-    for (const [type, text, id] of [...S.log[i].ev].reverse()) if (out.length < max && ids.delete(id)) out.push({ type, text, id, date: S.log[i].date })
-  return out
-}
-
-/* ---------- permisos ---------- */
-export const me = () => USERS.find((u) => u.id === S.u)
-export const roleLabel = (u) => (u.role === 'are' ? `Área de ${u.area}` : ROLES[u.role].l)
-export const canApprove = () => ['coo', 'adm'].includes(me()?.role)
-export function canEdit(a) {
-  const u = me()
-  if (!u) return false
-  if (canApprove()) return true
-  return (u.per && a.ow.includes(u.per)) || (u.role === 'are' && a.area === u.area)
-}
-export const myNotes = () => { const u = me(); return u?.per ? S.notes.filter((n) => n.to.toLowerCase().includes(u.per.toLowerCase())) : S.notes }
 
 /* ---------- registro ---------- */
-const audit = (txt) => { (S.audit ||= []).unshift({ date: S.day, user: me()?.name || 'Sistema', txt }); S.audit.length = Math.min(S.audit.length, 300) }
-function note(ch, to, subj, body) {
-  S.notes.unshift({ ch, to, subj, body, date: S.day, time: ch === 'outlook' ? S.times[2] : S.times[3], read: 0 })
-  S.notes.length = Math.min(S.notes.length, 250)
+export const audit = (txt, user = me()?.name || 'Sistema') => { S.audit.unshift({ d: S.day, user, txt }); S.audit.length = Math.min(S.audit.length, 400) }
+export const hist = (a, txt, user = me()?.name || 'Sistema') => { S.hist.unshift({ d: S.day, act: a.id, user, txt }); S.hist.length = Math.min(S.hist.length, 1500) }
+/** level: 0 informativo, 1 atención, 2 importante, 3 crítico */
+export function alert(type, a, to, why, level = 0) {
+  const T = [...new Set(to.filter(Boolean))]
+  if (!T.length) return
+  S.alerts.unshift({ id: ++S.n, type, act: a.id, d: S.day, to: T, why, level, prog: Math.round(progress(a)), read: [] })
+  S.alerts.length = Math.min(S.alerts.length, 500)
 }
-function log(type, txt, manual, id) {
-  let l = S.log.find((x) => x.date === S.day)
-  if (!l) S.log.push((l = { date: S.day, ev: [] }))
-  if (manual) { audit(txt); txt += ` (${me().name})` }
-  l.ev.push([type, txt, id])
-  S.st[manual ? 'man' : 'auto']++
+export const bossOf = (a) => S.areas.find((x) => x.name === a.area)?.boss || 'Gerencia General'
+export const judges = (a) => S.users.filter((u) => u.on && canJudge(a, u) && u.role !== 'sup').map((u) => u.name)
+export const myAlerts = () => { const u = me(); return S.alerts.filter((n) => act(n.act) && canSee(act(n.act)) && (u.role === 'sup' || n.to.includes(u.name)) && (!S.cur || act(n.act).p === S.cur)) }
+export const readAlert = (n) => { if (!n.read.includes(S.u)) { n.read.push(S.u); commit() } }
+export const readAll = () => { myAlerts().forEach((n) => { if (!n.read.includes(S.u)) n.read.push(S.u) }); commit() }
+
+/* ---------- actividades ---------- */
+const LABEL = { name: 'Nombre', desc: 'Descripción', area: 'Área', sec: 'Frente', own: 'Responsables', sup: 'Supervisor', prio: 'Prioridad', st: 'Inicio', en: 'Fin', req: 'Dependencias', out: 'Entregables', conf: 'Confidencial', up: 'Actividad principal' }
+const show = (k, v) => (k === 'req' ? v.map((i) => act(i)?.name).join(', ') || 'ninguna' : k === 'out' ? v.map((o) => `${o.name} (${o.fmt})`).join(', ') : k === 'own' ? v.join(', ') || 'sin asignar' : k === 'prio' ? PRIO[v] : k === 'conf' ? (v ? 'sí' : 'no') : k === 'up' ? act(v)?.name || 'ninguna' : k === 'st' || k === 'en' ? fd(v) : v || 'vacío')
+/** ¿Depender de `req` crearía un ciclo? */
+export function makesCycle(id, req) {
+  const seen = new Set(), stack = [...req]
+  while (stack.length) { const i = stack.pop(); if (i === id) return true; if (!seen.has(i)) { seen.add(i); stack.push(...(act(i)?.req || [])) } }
+  return false
 }
-export function docName(a) {
-  const v = S.docs.filter((d) => d.act === a.id).length + 1
-  const b = nrm(a.name).replace(/[^a-z0-9 ]/g, '').trim().split(/\s+/).slice(0, 4).map((w) => w[0].toUpperCase() + w.slice(1)).join('_')
-  return `${b}_${FAIRS[a.f].name}_v${v}.${EXT[a.tool]}`
+export function checkAct(f, id) {
+  if (!f.name.trim()) return 'Escribe el nombre de la actividad.'
+  if (!!f.st !== !!f.en) return 'Completa las dos fechas o deja ambas vacías.'
+  if (f.st && (!valid(f.st) || !valid(f.en))) return 'Revisa las fechas.'
+  if (f.st > f.en) return 'La fecha de fin no puede ser anterior al inicio.'
+  if (!f.out.length) return 'Define al menos un entregable: sin él la actividad no puede cerrarse.'
+  if (f.out.some((o) => !o.name.trim())) return 'Cada entregable necesita un nombre.'
+  if (id && makesCycle(id, f.req)) return 'Esas dependencias forman un ciclo.'
+  return ''
 }
-function addDoc(a, name, size, by) {
-  const d = { id: S.docs.length, name, act: a.id, date: S.day, size, st: 'rev', by, note: '', try: S.docs.filter((x) => x.act === a.id).length + 1 }
-  S.docs.unshift(d)
-  S.a[a.id].r = 1
+export function setDates(a, st, en) {
+  if (st === a.st && en === a.en) return
+  // Las pausas del Gantt se conservan mientras quepan en las nuevas fechas.
+  const bl = st ? a.bl.filter(([i, f]) => f >= st && i <= en).map((b) => [...b]) : []
+  if (st) { if (bl.length) { bl[0][0] = st; bl.at(-1)[1] = en } else bl.push([st, en]) }
+  Object.assign(a, { st, en, bl })
+}
+function syncParent(id) {
+  const p = act(id), K = p ? kids(p).filter((k) => k.st) : []
+  if (!K.length) return
+  setDates(p, K.map((k) => k.st).sort()[0], K.map((k) => k.en).sort().at(-1))
+  if (p.up) syncParent(p.up)
+}
+/** Crea (id nulo) o modifica una actividad. Devuelve { err } o { id }. */
+export function saveAct(id, f) {
+  const old = id && act(id)
+  if (!can('acts')) return { err: 'Tu perfil no puede editar actividades.' }
+  const err = checkAct(f, id)
+  if (err) return { err }
+  if (!can('assign') && old && (String(old.own) !== String(f.own) || old.sup !== f.sup)) return { err: 'Tu perfil no puede asignar responsables.' }
+  const { st, en, ...rest } = f
+  rest.name = rest.name.trim()
+  let a = old
+  if (!a) {
+    if (f.up && delsOf(act(f.up)).length) return { err: 'Esa actividad ya tiene entregables registrados; no puede dividirse en subactividades.' }
+    a = { id: ++S.n, p: S.cur || projects()[0].id, up: null, code: '', sec: f.area, bl: [], prog: 0, done: '', upd: '', man: true, ...rest, st: '', en: '' }
+    a.code = f.up ? `${act(f.up).code}.${kids(act(f.up)).length + 1}` : `N${S.acts.filter((x) => x.p === a.p && /^N/.test(x.code)).length + 1}`
+    S.acts.push(a); touch()
+    setDates(a, st, en)
+    hist(a, 'Actividad creada')
+    if (a.own.length) alert('asg', a, a.own, `${me().name} te asignó esta actividad.`)
+  } else {
+    const moved = st !== a.st || en !== a.en, news = f.own.filter((o) => !a.own.includes(o))
+    for (const k of Object.keys(LABEL)) if (f[k] !== undefined && JSON.stringify(f[k]) !== JSON.stringify(a[k])) hist(a, `${LABEL[k]}: de “${show(k, a[k])}” a “${show(k, f[k])}”`)
+    Object.assign(a, rest); setDates(a, st, en); touch()
+    if (moved) alert('chg', a, a.own, `${me().name} cambió las fechas: ${fd(st)} a ${fd(en)}.`)
+    if (news.length) alert('asg', a, news, `${me().name} te asignó esta actividad.`)
+  }
+  if (a.up) syncParent(a.up)
+  audit(`${old ? 'Editó' : 'Creó'} la actividad “${a.name}”`)
+  commit()
+  return { id: a.id }
+}
+export function removeAct(id) {
+  if (!can('acts')) return 'Tu perfil no puede eliminar actividades.'
+  const a = act(id), ids = new Set(), walk = (x) => { ids.add(x.id); kids(x).forEach(walk) }
+  walk(a)
+  S.acts = S.acts.filter((x) => !ids.has(x.id))
+  S.acts.forEach((x) => { if (x.req.some((r) => ids.has(r))) x.req = x.req.filter((r) => !ids.has(r)) })
+  for (const k of ['dels', 'daily', 'exts', 'alerts', 'hist']) S[k] = S[k].filter((x) => !ids.has(x.act))
+  touch(); if (a.up) syncParent(a.up)
+  audit(`Eliminó la actividad “${a.name}”`)
+  commit()
+  return 'Actividad eliminada.'
+}
+export function askUpdate(a) {
+  if (!can('ask')) return ''
+  if (!a.own.length) return 'La actividad no tiene responsable asignado.'
+  alert('ask', a, a.own, `${me().name} pide actualizar el avance.`, 1)
+  hist(a, 'Pidió una actualización de avance'); commit()
+  return `Se pidió la actualización a ${a.own.join(' y ')}.`
+}
+
+/* ---------- seguimiento diario ---------- */
+export function logDaily(a, f, by = me().name, quiet) {
+  a.prog = Math.max(0, Math.min(100, Math.round(f.prog))); a.upd = S.day
+  S.daily.unshift({ id: ++S.n, act: a.id, d: S.day, by, done: '', todo: '', kind: '', inc: '', why: '', next: '', evid: '', fixed: '', ...f, prog: a.prog })
+  S.daily.length = Math.min(S.daily.length, 900)
+  if (f.kind) alert('inc', a, [a.sup, ...(f.kind === 'Bloqueo' ? [bossOf(a)] : [])], `${by} reportó ${f.kind === 'Bloqueo' ? 'un bloqueo' : 'una incidencia'}: ${f.inc}`, f.kind === 'Bloqueo' ? 2 : 1)
+  if (!quiet) { a.man = true; hist(a, `Registró avance de ${a.prog}%`); audit(`Registró avance de ${a.prog}% en “${a.name}”`); commit() }
+}
+export function saveDaily(a, f) {
+  if (!canReg(a)) return 'No puedes registrar avances en esta actividad.'
+  if (f.kind && !f.inc.trim()) return 'Describe la incidencia o el bloqueo.'
+  logDaily(a, f)
+  return a.prog === 100 ? 'Avance guardado. La actividad se completa cuando se aprueben sus entregables.' : 'Avance guardado.'
+}
+export function fixInc(d) {
+  const a = act(d.act)
+  if (!canReg(a) && !can('acts')) return ''
+  d.fixed = S.day; hist(a, `Marcó como resuelto: ${d.inc}`); commit()
+  return 'Marcado como resuelto.'
+}
+export const openIncs = (L) => { const ids = new Set(L.map((a) => a.id)); return S.daily.filter((d) => d.kind && !d.fixed && ids.has(d.act)) }
+
+/* ---------- entregables: versiones, revisión y cierre ---------- */
+export function addDel(a, o, f, by = me().name, quiet) {
+  const v = delsOf(a, o.id).length + 1
+  const d = { id: ++S.n, act: a.id, out: o.id, v, d: S.day, by, st: 'rev', kind: 'file', name: '', url: '', size: 0, img: '', phys: null, com: [], ...f }
+  S.dels.unshift(d); touch()
+  a.upd = S.day
+  alert('del', a, [...judges(a), a.sup], `${by} presentó “${d.name}”, versión ${v}.`)
+  hist(a, `Presentó “${d.name}”, versión ${v}`, by)
+  if (!quiet) { d.man = a.man = true; audit(`Presentó “${d.name}” en “${a.name}”`); commit() }
   return d
 }
-
-/* ---------- flujo del entregable: requisitos, aprobación, cierre ---------- */
-const REASONS = ['Falta la firma del responsable.', 'No corresponde a la versión aprobada.', 'Faltan anexos solicitados en el brief.', 'No incluye el sustento de cotizaciones.', 'La cantidad de stands no coincide con la distribución.']
-function validate(d, ok, why) {
-  const a = ACTS[d.act]
-  if (!ok) return reject(d, why || REASONS[Math.floor(rnd() * REASONS.length)])
-  d.st = 'apr'
-  d.note = `Requisitos conformes. Falta la aprobación de ${a.apv}.`
-  S.a[a.id].r = 2
-  note('outlook', a.apv, `Aprobación requerida: ${a.name}`, `El entregable “${d.name}” de ${a.own} (${FAIRS[a.f].name}) cumple los requisitos.\n\nAprueba o pide una corrección desde la plataforma.`)
-  log('agent', `Requisitos conformes: ${a.name}. Pasa a aprobación.`, false, a.id)
+export function submit(a, o, f) {
+  if (!canReg(a)) return 'No puedes presentar entregables en esta actividad.'
+  if (f.kind === 'link') { try { const u = new URL(f.url); if (!/^https?:$/.test(u.protocol)) throw 0; f.url = u.href } catch { return 'El enlace debe empezar con http:// o https://.' } }
+  if (!f.name?.trim()) return 'Falta el nombre del entregable.'
+  const d = addDel(a, o, f)
+  return `Versión ${d.v} presentada. Queda en revisión.`
 }
-function approve(d, by) {
-  const a = ACTS[d.act], x = S.a[a.id]
-  Object.assign(x, { r: 0, v: 1, p: 100, d: S.day })
-  d.st = 'ok'
-  d.note = `Aprobado por ${by || a.apv}`
-  note('teams', a.own, `Actividad cerrada: ${a.name}`, `${a.name} (${FAIRS[a.f].name}) fue aprobada.`)
-  log('ok', `Aprobada y cerrada: ${a.name}.`, false, a.id)
-  const dep = a.deps.map((i) => ACTS[i]).filter((b) => !S.a[b.id].v)
-  if (dep.length) note('outlook', [...new Set(dep.map((b) => b.own))].join(', '), `Ya pueden avanzar ${plural(dep.length, 'actividad', 'actividades')}`, `Al cerrarse “${a.name}” quedan habilitadas:\n${dep.map((b) => `• ${b.name} (${b.own})`).join('\n')}`)
+/** st: 'ok' aprobado, 'obs' observado, 'rej' rechazado. */
+export function resolve(d, st, txt, by, quiet) {
+  const a = act(d.act)
+  d.st = st; d.j = { by, d: S.day }
+  if (txt) d.com.push({ by, d: S.day, t: txt })
+  const verb = { ok: 'aprobó', obs: 'observó', rej: 'rechazó' }[st]
+  alert(st === 'ok' ? 'ok' : 'obs', a, [...a.own, a.sup], `${by} ${verb} “${d.name}”${txt ? `: ${txt}` : '.'}`, st === 'ok' ? 0 : 1)
+  hist(a, `${verb[0].toUpperCase() + verb.slice(1)} “${d.name}”, versión ${d.v}${txt ? `: ${txt}` : ''}`, by)
+  if (st !== 'ok') a.prog = Math.min(a.prog, 90)
+  tryClose(a)
+  if (!quiet) { audit(`${verb[0].toUpperCase() + verb.slice(1)} “${d.name}” de “${a.name}”`); commit() }
 }
-function reject(d, why) {
-  const a = ACTS[d.act], x = S.a[a.id]
-  x.r = 0
-  x.p = Math.min(x.p, 85)
-  d.st = 'obs'
-  d.note = why
-  note('outlook', a.own, `Corrección solicitada: ${a.name}`, `Tu entregable “${d.name}” no está conforme.\n\nMotivo: ${why}\n\nSube la versión corregida en la plataforma.`)
-  log('obs', `No conforme: ${a.name}. ${why}`, false, a.id)
+/** Una actividad se completa solo con todos sus entregables aprobados (y recibidos, si son físicos). */
+export function tryClose(a) {
+  const K = kids(a)
+  if (a.done || (K.length ? !K.every((k) => k.done) : !a.out.length || !a.out.every((o) => outOk(a, o)))) return
+  a.done = S.day; a.prog = 100
+  hist(a, 'Actividad completada', 'Sistema')
+  alert('done', a, [...a.own, a.sup], 'Todos los entregables están aprobados.')
+  const free = nexts(a).filter((b) => !b.done && b.req.every((i) => act(i)?.done))
+  free.forEach((b) => alert('dep', b, b.own, `Ya puede avanzar: se completó “${a.name}”.`))
+  if (a.up) tryClose(act(a.up))
 }
-
-/* ---------- reportes ---------- */
-function mkReport(kind) {
-  const K = {}
-  for (const f of fairKeys()) { const k = summary(acts(f)); K[f] = { n: k.n, c: k.c, cum: Math.round(k.plan ?? 100), av: Math.round(k.progress) } }
-  const ar = Object.keys(AREAS).map((n) => [n, Math.round(summary(ACTS.filter((a) => a.area === n)).plan ?? 100)]).sort((a, b) => a[1] - b[1])
-  return { id: `${S.day}-${kind}-${(S.rid = (S.rid || 0) + 1)}`, kind, date: S.day, K, att: attention(ACTS).slice(0, 8).map((a) => [a.id, status(a)]), ar, m: structuredClone(S.m), sent: 0 }
+export function judge(d, st, txt = '') {
+  const a = act(d.act), o = a.out.find((x) => x.id === d.out)
+  if (!canJudge(a)) return 'Tu perfil no puede aprobar este entregable.'
+  if (d.st !== 'rev') return 'Este entregable ya fue revisado.'
+  if (st !== 'ok' && !txt.trim()) return 'Escribe qué debe corregirse.'
+  if (st === 'ok' && o && ['fis', 'mix'].includes(o.mode) && !d.phys?.ok) return 'Falta registrar la recepción física conforme.'
+  resolve(d, st, txt.trim(), me().name)
+  return st === 'ok' ? (a.done ? 'Entregable aprobado. La actividad quedó completada.' : 'Entregable aprobado. Faltan otros entregables para completar la actividad.') : `Entregable ${DSTATUS[st].toLowerCase()}. Se avisó al responsable.`
 }
-export function reportText(r) {
-  const L = [`Informe ${r.kind.toLowerCase()}, ${fdl(pd(r.date))}`, '']
-  for (const f in r.K) { const k = r.K[f]; L.push(`${FAIRS[f].name}: ${k.n} actividades, ${k.c.done} completadas, ${k.c.late} retrasadas, ${k.c.risk} en riesgo. Cumplimiento del plan ${k.cum}%. Stands ${r.m[f].ss}/${r.m[f].sg}.`) }
-  L.push('', 'Requieren atención:')
-  r.att.forEach(([i, s]) => L.push(`• ${ACTS[i].name} (${FAIRS[ACTS[i].f].name}, ${ACTS[i].own}): ${(STATUS[s] || s).toLowerCase()}`))
-  return L.join('\n')
+export const canReceive = (a) => canJudge(a) || (can('acts') && canSee(a))
+export function receive(d, f) {
+  const a = act(d.act)
+  if (!canReceive(a)) return 'Tu perfil no puede registrar recepciones.'
+  if (!f.by.trim() || !valid(f.d)) return 'Completa quién recibió y la fecha.'
+  d.phys = f
+  hist(a, `Registró la recepción física ${f.ok ? 'conforme' : 'no conforme'} de “${d.name}”`)
+  tryClose(a); commit()
+  return 'Recepción registrada.'
 }
-
-/* ---------- simulación ---------- */
-function init() {
-  const day = iso(T0)
-  S = {
-    v: 3, r: 20271118, day, start: day, a: {}, docs: [], notes: [], log: [], reports: [], chat: [], lead: 3,
-    times: SCHED.map((s) => s[0]), al: {}, st: { al: 0, a24: 0, auto: 0, man: 0 }, agents: {},
-    m: { tec: { sg: 180, ss: 61, vg: 9000, vr: 420, bud: 980000, com: 0.22, exe: 0.09 } },
-  }
-  for (const a of ACTS) {
-    const k = 0.7 + rnd() * 0.7
-    const p = a.av != null ? a.av * 100 : Math.min(100, Math.round((expected(a) || 0) * k))
-    S.a[a.id] = { p: Math.round(p), k, v: 0, r: 0, d: '' }
-  }
-  log('up', `Cronograma 2027 cargado: ${ACTS.length} actividades.`)
-  S.reports.push(mkReport('Diario'))
-  while (now() < CUT) step()
-  seedFlow()
-  S.notes.forEach((n) => { if (n.date < iso(add(CUT, -3))) n.read = 1 })
+export function comment(d, t) {
+  if (!t.trim()) return ''
+  const a = act(d.act)
+  d.com.push({ by: me().name, d: S.day, t: t.trim() })
+  alert('com', a, [...a.own, a.sup, ...judges(a)].filter((n) => n !== me().name), `${me().name} comentó “${d.name}”: ${t.trim()}`)
+  commit()
+  return 'Comentario agregado.'
 }
-// Responsables y áreas que deben tener movimiento en la demostración.
-const teams = [...['Ibarra', 'Turin', 'Teresa'].map((p) => (a) => a.ow.includes(p)), ...Object.keys(AREAS).map((n) => (a) => a.area === n)]
-const isOpen = (a) => ['pro', 'risk'].includes(status(a))
-/** Actividad más avanzada que un equipo puede entregar sin dejar a otro equipo sin actividades abiertas. */
-const nextDelivery = (own, skip) => ACTS.filter((a) => own(a) && isOpen(a) && !skip?.has(a.id) && teams.every((g) => !g(a) || ACTS.filter((b) => g(b) && isOpen(b)).length > 1))
-  .sort((a, b) => S.a[b.id].p - S.a[a.id].p)[0]
-
-/** Deja entregables en cada etapa, para que todos los roles abran la demostración con trabajo en marcha. */
-function seedFlow() {
-  const stages = [(d) => validate(d, true), () => {}, (d) => validate(d, false)] // por aprobar, en revisión, con corrección
-  for (const own of teams) for (const stage of stages) {
-    const a = nextDelivery(own)
-    if (a) { S.a[a.id].p = 100; stage(deliver(a)) }
-  }
-}
-function deliver(a) {
-  log('up', `Entregable recibido: ${a.name} (${a.own}).`, false, a.id)
-  return addDoc(a, docName(a), 30000 + Math.round(rnd() * 8e5), a.own)
-}
-/** Simula un día: avances, revisiones, alertas, cifras comerciales y reporte. */
-function step() {
-  const t = add(now(), 1)
-  S.day = iso(t)
-  for (const d of S.docs.filter((d) => d.st === 'apr' && rnd() < 0.35)) rnd() < 0.9 ? approve(d) : reject(d, 'Requiere ajustes del responsable.')
-  for (const d of S.docs.filter((d) => d.st === 'rev' && rnd() < 0.5)) validate(d, rnd() < 0.85)
-  const moved = []
-  const observed = new Set(S.docs.filter((d) => d.st === 'obs').map((d) => d.act))
-  for (const a of ACTS) {
-    const x = S.a[a.id], obs = observed.has(a.id)
-    if (x.v || x.r || !a.st || t < a.st || (!obs && paused(a, t))) continue
-    x.p = Math.min(100, x.p + (obs ? 5 : (100 / a.dur) * x.k * (0.4 + rnd() * 1.1)))
-    if (x.p >= 100) deliver(a)
-    else moved.push(a)
-  }
-  // Desde que abre la demostración, casi cada día alguien entrega antes de su fecha: así ninguna etapa queda vacía.
-  if (t > CUT && rnd() < 0.75) {
-    const a = nextDelivery(teams[Math.floor(rnd() * teams.length)], observed)
-    if (a && S.a[a.id].p > 30) { S.a[a.id].p = 100; deliver(a) }
-  }
-  for (let i = 0; i < 4 && moved.length; i++) {
-    const [a] = moved.splice(Math.floor(rnd() * moved.length), 1)
-    if (S.a[a.id].r) continue
-    log('prog', `${a.own} avanzó a ${Math.round(S.a[a.id].p)}%: ${a.name}.`, false, a.id)
-  }
-  for (const id in S.al) {
-    const [d0, p0] = S.al[id], x = S.a[id]
-    if (diff(pd(d0), t) >= 1) { if (x.p > p0 + 3 || x.r || x.v) S.st.a24++; delete S.al[id] }
-  }
-  const soon = {}, late = {}
-  for (const a of ACTS) {
-    const x = S.a[a.id]
-    if (x.v || !a.en) continue
-    const dd = diff(t, a.en)
-    if (dd === S.lead && !x.r) { (soon[a.own] ||= []).push(a); S.al[a.id] = [S.day, x.p]; S.st.al++ }
-    if (dd === -1 && !x.r) (late[a.own] ||= []).push(a)
-  }
-  const list = (L) => L.slice(0, 8).map((a) => `• ${a.name}`).join('\n') + (L.length > 8 ? `\ny ${L.length - 8} más` : '')
-  for (const [o, L] of Object.entries(soon)) note('outlook', o, `${plural(L.length, 'entregable vence', 'entregables vencen')} en ${plural(S.lead, 'día', 'días')}`, `Vencen el ${fd(L[0].en)}:\n${list(L)}\n\nActualiza el avance y confirma la entrega.`)
-  for (const [o, L] of Object.entries(late)) {
-    note('teams', o, `${plural(L.length, 'actividad vencida', 'actividades vencidas')}`, `Superaron su fecha límite sin entregable aprobado:\n${list(L)}`)
-    note('outlook', 'Coordinación', `${o} tiene ${plural(L.length, 'actividad vencida', 'actividades vencidas')}`, `${list(L)}\n\nConviene dar apoyo o acordar una nueva fecha.`)
-  }
-  const nS = Object.values(soon).flat().length, nL = Object.values(late).flat().length
-  if (nS) log('mail', `${plural(nS, 'recordatorio preventivo', 'recordatorios preventivos')} a ${plural(Object.keys(soon).length, 'responsable', 'responsables')}.`)
-  if (nL) log('late', `${plural(nL, 'actividad pasó', 'actividades pasaron')} a retrasada. Se avisó a Coordinación.`)
-  for (const k in S.m) {
-    const m = S.m[k], left = Math.max(1, diff(t, FAIRS[k].date || pd('2027-08-15'))), boost = left < 120 ? 2 : 1
-    if (rnd() < 0.32 * boost && m.ss < m.sg) m.ss++
-    m.vr += Math.round(rnd() * (left < 150 ? 28 : 6) * boost)
-    m.com = Math.min(0.97, m.com + rnd() * 0.0035)
-    m.exe = Math.min(m.com, m.exe + rnd() * 0.0028)
-  }
-  S.reports.unshift(mkReport('Diario'))
-  if (t.getDay() === 5) { const r = mkReport('Semanal'); S.reports.unshift(r); note('outlook', 'Gerencia', 'Informe semanal de Tecnosalud', reportText(r)) }
-  S.reports.length = Math.min(S.reports.length, 40)
+export function sampleName(a, o) {
+  const b = nrm(a.name).replace(/[^a-z0-9 ]/g, '').trim().split(/\s+/).slice(0, 4).map((w) => w && w[0].toUpperCase() + w.slice(1)).join('_')
+  return `${b}_v${delsOf(a, o.id).length + 1}.${EXT[o.fmt] || 'pdf'}`
 }
 
-/* ---------- acciones ---------- */
+/* ---------- ampliaciones de plazo ---------- */
+export function askExtension(a, en, why, by = me().name, quiet) {
+  if (!a.en || !valid(en) || en <= a.en) return 'La nueva fecha debe ser posterior al vencimiento actual.'
+  if (!why.trim()) return 'Explica el motivo de la ampliación.'
+  if (S.exts.some((e) => e.act === a.id && !e.st)) return 'Ya hay una ampliación por decidir en esta actividad.'
+  S.exts.unshift({ id: ++S.n, act: a.id, by, d: S.day, from: a.en, en, why: why.trim(), st: '', ans: '', man: !quiet })
+  alert('ext', a, [a.sup, ...S.users.filter((u) => u.on && u.role === 'coo').map((u) => u.name)], `${by} pide mover el vencimiento al ${fd(en)}: ${why.trim()}`, 1)
+  hist(a, `Pidió ampliar el plazo del ${fd(a.en)} al ${fd(en)}`, by)
+  if (!quiet) commit()
+  return 'Solicitud enviada. La fecha cambia solo si se aprueba.'
+}
+export function settleExt(e, ok, ans, by = me().name, quiet) {
+  if (!quiet && !can('extend')) return 'Tu perfil no puede decidir ampliaciones.'
+  if (e.st) return 'Esta solicitud ya fue decidida.'
+  const a = act(e.act)
+  Object.assign(e, { st: ok ? 'ok' : 'no', ans, by2: by, d2: S.day })
+  if (ok) { setDates(a, a.st, e.en); if (a.up) syncParent(a.up) }
+  hist(a, ok ? `Aprobó la ampliación: Fin de “${fd(e.from)}” a “${fd(e.en)}”` : 'Rechazó la ampliación de plazo', by)
+  alert('ext', a, a.own, ok ? `${by} aprobó la ampliación: vence el ${fd(e.en)}.` : `${by} rechazó la ampliación${ans ? `: ${ans}` : '.'}`)
+  if (!quiet) { audit(`${ok ? 'Aprobó' : 'Rechazó'} la ampliación de “${a.name}”`); commit() }
+  return ok ? 'Ampliación aprobada. El cronograma ya tiene la nueva fecha.' : 'Ampliación rechazada.'
+}
+export const pendingExts = (L = visible()) => { const ids = new Set(L.map((a) => a.id)); return S.exts.filter((e) => !e.st && ids.has(e.act)) }
+
+/* ---------- alertas automáticas (una revisión por día) ---------- */
+export function runRules() {
+  const R = S.rules, t = S.day
+  for (const a of S.acts) {
+    if (a.done || !a.en || kids(a).length || project(a.p).off) continue
+    const left = diff(t, a.en), s = status(a)
+    if ((left === R.lead || left === 1) && a.st <= t && s !== 'rev') alert('soon', a, [...a.own, ...(left === 1 ? [a.sup] : [])], `Vence en ${plural(left, 'día', 'días')}.`, 1)
+    if (left < 0 && s === 'late') {
+      const n = -left, lv = R.esc.indexOf(n) // escalamiento: responsable y supervisor, jefatura, gerencia
+      if (lv >= 0) alert('late', a, [...a.own, a.sup, ...(lv > 0 ? [bossOf(a)] : []), ...(lv > 1 ? names('ger').filter((x) => !S.users.find((u) => u.name === x).area) : [])], `Lleva ${plural(n, 'día', 'días')} de retraso.${lv ? ` Se escaló a ${lv === 1 ? bossOf(a) : 'Gerencia'}.` : ''}`, lv + 1)
+      const hit = nexts(a).filter((b) => !b.done)
+      if (n === 1 && hit.length) alert('dep', a, [a.sup, ...hit.flatMap((b) => b.own)], `Su retraso afecta a ${plural(hit.length, 'actividad dependiente', 'actividades dependientes')}: ${hit.slice(0, 3).map((b) => b.name).join(', ')}.`, 2)
+    }
+    const idle = isActive(a) && !paused(a) && s !== 'rev' ? diff(a.upd > a.st ? a.upd : a.st, t) : 0
+    if (idle && idle % R.idle === 0) alert('idle', a, [...a.own, ...(idle > R.idle ? [a.sup] : [])], `Sin avances registrados hace ${idle} días.`, idle > R.idle ? 2 : 1)
+    if (s === 'risk' && (!a.ai || diff(a.ai, t) >= 14) && !paused(a)) { a.ai = t; alert('ai', a, [...a.own, a.sup], `Lleva ${pct(a.prog)} y debería ir en ${pct(expected(a))}. A este ritmo no llega al ${fd(a.en)}.`, 2) }
+  }
+}
+export function snapshot() {
+  const o = { d: S.day }
+  for (const p of S.projects) {
+    const A = leaves(S.acts.filter((a) => a.p === p.id && a.st)), avg = (L) => (L.length ? Math.round((10 * L.reduce((n, a) => n + a.prog, 0)) / L.length) / 10 : 0)
+    o[p.id] = { '': avg(A), ...Object.fromEntries(S.areas.map((x) => [x.name, avg(A.filter((a) => a.area === x.name))])) }
+  }
+  S.curve = S.curve.filter((c) => c.d !== S.day); S.curve.push(o)
+}
+
+/* ---------- proyectos, usuarios y reglas ---------- */
+export function saveProject(id, f) {
+  if (!can('projects')) return { err: 'Tu perfil no puede editar proyectos.' }
+  if (!f.name.trim()) return { err: 'Escribe el nombre del proyecto.' }
+  if (!valid(f.st) || !valid(f.en) || f.st > f.en) return { err: 'Revisa las fechas del proyecto.' }
+  let p = id && project(id)
+  if (p) Object.assign(p, f)
+  else { p = { off: false, ...f, id: ++S.n }; S.projects.push(p); const u = me(); if (u.pr !== 'all') u.pr.push(p.id) }
+  audit(`${id ? 'Editó' : 'Creó'} el proyecto “${p.name}”`); commit()
+  return { id: p.id }
+}
+/** Agrega actividades leídas de Excel a un proyecto. */
+export function importActs(pid, items) {
+  if (!can('projects') || !can('acts')) return 0
+  const made = new Map(), first = S.n
+  for (const x of items) {
+    const area = areaOf(x.sec, S.areas.map((a) => a.name)), own = people(x.own)
+    const a = { id: ++S.n, p: pid, up: null, code: x.code || String(S.n - first), sec: x.sec || area, area, name: x.name, desc: '', own, sup: S.users.some((u) => u.name === x.sup) ? x.sup : supervisorOf(area), prio: Object.keys(PRIO).find((k) => nrm(PRIO[k]) === nrm(x.prio)) || 'media', st: x.st, en: x.en, bl: x.bl, prog: Math.max(0, Math.min(100, x.prog || 0)), req: [], out: [suggestReq(x.name)], conf: false, done: '', upd: '', man: true }
+    S.acts.push(a)
+    for (const k of [x.code, x.name]) if (k && !made.has(nrm(k))) made.set(nrm(k), a)
+    for (const o of own) if (!S.users.some((u) => nrm(u.name) === nrm(o))) S.users.push({ id: ++S.n, name: o, role: 'res', area: '', mail: '', on: true, pr: 'all' })
+    a.ref = x
+  }
+  touch()
+  for (const a of S.acts) if (a.ref) {
+    const up = a.ref.parent && made.get(nrm(a.ref.parent)), req = a.ref.req.map((r) => made.get(nrm(r))?.id).filter((i) => i && i !== a.id)
+    if (up && up !== a && !up.up) a.up = up.id
+    if (!makesCycle(a.id, req)) a.req = [...new Set(req)]
+    delete a.ref; touch()
+  }
+  new Set(S.acts.filter((a) => a.p === pid && a.up).map((a) => a.up)).forEach(syncParent)
+  audit(`Importó ${items.length} actividades en “${project(pid).name}”`); snapshot(); commit()
+  return items.length
+}
+const admin = (fn, txt) => { if (!can('admin')) return 'Solo quien administra la plataforma puede hacer este cambio.'; const r = fn(); if (r) return r; audit(txt); commit(); return 'Cambios guardados.' }
+export const saveUser = (id, f) => {
+  const name = f.name.trim(), old = id && S.users.find((u) => u.id === id)
+  if (!name) return 'Escribe el nombre.'
+  if (S.users.some((u) => u.id !== id && nrm(u.name) === nrm(name))) return 'Ya existe un usuario con ese nombre.'
+  if (old && old.role === 'sup' && (f.role !== 'sup' || !f.on) && S.users.filter((u) => u.role === 'sup' && u.on).length === 1) return 'Debe quedar al menos un superadministrador activo.'
+  return admin(() => {
+    if (old && old.name !== name) { for (const a of S.acts) { a.own = a.own.map((o) => (o === old.name ? name : o)); if (a.sup === old.name) a.sup = name } S.areas.forEach((x) => { if (x.boss === old.name) x.boss = name }); S.projects.forEach((p) => { if (p.coord === old.name) p.coord = name }); S.alerts.forEach((n) => { n.to = n.to.map((o) => (o === old.name ? name : o)) }) }
+    old ? Object.assign(old, f, { name }) : S.users.push({ ...f, name, id: ++S.n })
+  }, `${old ? 'Editó' : 'Creó'} el usuario “${name}”`)
+}
+export const setPerm = (role, p, v) => (role === 'sup' ? 'El superadministrador conserva todos los permisos.' : admin(() => { S.perms[role][p] = v }, `${v ? 'Dio' : 'Quitó'} un permiso a un perfil`))
+export const saveArea = (old, name, boss) => admin(() => {
+  if (!name.trim()) return 'Escribe el nombre del área.'
+  if (S.areas.some((x) => x.name !== old && nrm(x.name) === nrm(name))) return 'Ya existe un área con ese nombre.'
+  const x = S.areas.find((q) => q.name === old)
+  if (x) { S.acts.forEach((a) => { if (a.area === old) a.area = name.trim() }); S.users.forEach((u) => { if (u.area === old) u.area = name.trim() }); x.name = name.trim(); x.boss = boss } else S.areas.push({ name: name.trim(), boss })
+}, `Guardó el área “${name.trim()}”`)
+export const setRules = (f) => admin(() => { if (f.esc && !(f.esc[0] < f.esc[1] && f.esc[1] < f.esc[2])) return 'Cada nivel de escalamiento debe tener más días que el anterior.'; Object.assign(S.rules, f) }, 'Cambió las reglas de seguimiento')
+
+/* ---------- sesión y simulación ---------- */
 export const login = (id) => { S.u = id; audit('Ingresó'); commit() }
 export const logout = () => { audit('Salió'); S.u = null; commit() }
-export const advance = (n) => { for (let i = 0; i < n; i++) step(); commit() }
-export const reset = () => { const u = S.u; init(); S.u = u; audit('Reinició la simulación'); commit() }
-export const setTime = (i, v) => { S.times[i] = v; commit() }
-export const setLead = (n) => { S.lead = n; commit() }
-export const readNote = (n) => { if (!n.read) { n.read = 1; commit() } }
-export const readAll = () => { myNotes().forEach((n) => (n.read = 1)); commit() }
-export const say = (q, a) => { S.chat.push({ q, a }); S.chat = S.chat.slice(-30); commit() }
-export const clearChat = () => { S.chat = []; commit() }
-
-export function saveProgress(id, v) {
-  const a = ACTS[id], x = S.a[id]
-  if (!canEdit(a) || x.v || x.r) return ''
-  x.p = v
-  log('prog', `Avance registrado: ${a.name}, ${v}%.`, true, a.id)
-  commit()
-  return v >= 100 ? 'Avance guardado. Sube el entregable para cerrar la actividad.' : 'Avance guardado.'
+export const setProject = (id) => { S.cur = id; commit() }
+export const say = (m) => { (S.chat[S.u] ||= []).push(m); S.chat[S.u] = S.chat[S.u].slice(-20); commit() }
+export const clearChat = () => { S.chat[S.u] = []; commit() }
+export const advance = (n) => { for (let i = 0; i < n; i++) nextDay(); commit() }
+export const nextDay = () => { S.day = add(S.day, 1); step(); runRules(); if (dow(S.day) === 1) snapshot() }
+function init() {
+  const acts = baseActs()
+  S = { v: 11, day: START, r: 20271118, n: 1000, u: null, cur: 1, projects: [{ ...PROJECT }], acts, users: baseUsers(acts), areas: baseAreas(), perms: basePerms(), rules: baseRules(), dels: [], daily: [], exts: [], alerts: [], hist: [], audit: [], curve: [], chat: {} }
+  touch(); snapshot()
+  while (S.day < OPEN) nextDay()
+  step.seed()
+  snapshot()
+  S.alerts.forEach((n) => { if (diff(n.d, S.day) > 3) n.read = S.users.map((u) => u.id) })
 }
-export function upload(id, files) {
-  const a = ACTS[id], x = S.a[id]
-  if (!canEdit(a) || x.v || x.r || !files.length) return ''
-  let d
-  for (const f of files) { d = addDoc(a, f.name, f.size, me().name); log('up', `Archivo registrado: ${f.name}, para ${a.name}.`, true, a.id) }
-  // Con varios archivos, los anteriores acompañan al último, que es el que se aprueba.
-  const bad = files.find((f) => !f.size || /borrador|draft/i.test(f.name))
-  S.docs.filter((q) => q.act === id && q !== d && q.st === 'rev').forEach((q) => { q.st = bad ? 'obs' : 'ok'; q.note = `Acompaña a ${d.name}` })
-  validate(d, !bad, bad && (!bad.size ? `El archivo ${bad.name} está vacío.` : `${bad.name} está marcado como borrador.`))
-  commit()
-  return d.st === 'apr' ? `Requisitos conformes. Falta la aprobación de ${a.apv}.` : `No conforme: ${d.note}`
-}
-export function decide(docId, ok) {
-  const d = S.docs.find((q) => q.id === docId)
-  if (!d || d.st !== 'apr' || !canApprove()) return ''
-  audit(`${ok ? 'Aprobó' : 'Pidió corregir'}: ${ACTS[d.act].name}`)
-  ok ? approve(d, me().name) : reject(d, `Corrección pedida por ${me().name}.`)
-  commit()
-  return ok ? 'Entregable aprobado. La actividad quedó cerrada.' : 'Corrección pedida al responsable.'
-}
-export function newReport() { S.reports.unshift(mkReport('Gerencial')); log('rep', 'Informe gerencial generado.', true); commit() }
-export function sendReport(r) {
-  if (r.sent) return
-  r.sent = 1
-  note('outlook', 'Gerencia', `Informe ${r.kind.toLowerCase()}, ${fd(pd(r.date))}`, reportText(r))
-  commit()
-}
-export function runAgent(k, name, finding) { S.agents[k] = S.day; log('agent', `Agente de ${name}: ${finding}`, true); commit() }
-
+export const reset = () => { const u = S.u; init(); S.u = u; audit('Reinició la demostración'); commit() }
 export function start() {
-  try { const s = JSON.parse(localStorage.getItem(KEY)); if (s?.v === 3 && Object.keys(s.a).length === ACTS.length) S = s } catch { /* datos guardados ilegibles: se empieza de nuevo */ }
+  try { const s = JSON.parse(localStorage.getItem(KEY)); if (s?.v === 11) S = s } catch { /* datos ilegibles: se empieza de nuevo */ }
+  touch()
   if (!S) init()
 }

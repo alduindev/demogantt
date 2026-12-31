@@ -1,12 +1,13 @@
 # CCL Smart Events
 
-Demo interactiva de una plataforma de gestión de ferias 2027 (Tecnosalud y Expodrinks). Incluye ingreso por perfiles, dashboard, cronograma Gantt, flujo de entregables con revisión y aprobación, nueve agentes, indicadores, reportes, alertas simuladas por correo y chat, y un simulador de días.
+Prototipo funcional para seguir y controlar las actividades de un Gantt, con Tecnosalud 2027 como proyecto principal. Tiene 11 secciones: Inicio, Proyectos, Cronograma Gantt, Mis actividades, Seguimiento diario, Entregables, Calendario, Alertas, Asistente IA, Reportes y Administración.
 
-La aplicación está en `web/`, hecha con React, Tailwind CSS y Vite. Sigue solo Tecnosalud: `web/src/lib/data.js` deja fuera las actividades de Expodrinks.
+- **En línea:** https://alduindev.github.io/demogantt/
+- **En un solo archivo:** abre `ccl-smart-events.html` con doble clic; funciona sin internet ni instalación.
 
 ## Levantar el proyecto
 
-Requiere Node.js 22 o posterior.
+Requiere Node.js 22 o posterior. La aplicación está en `web/`, hecha con React, Tailwind CSS y Vite.
 
 ```
 cd web
@@ -14,15 +15,32 @@ npm install
 npm run dev
 ```
 
-Abre http://localhost:5173. La demostración abre el 2 de agosto de 2027; "Simular en vivo" avanza un día cada 2,5 segundos. `npm test` ejecuta las pruebas y `npm run build` genera `web/dist`.
+Abre http://localhost:5173. `npm test` ejecuta las pruebas, `npm run build` genera `web/dist` y `npm run build:html` vuelve a crear `ccl-smart-events.html`.
+
+La demostración abre el 25 de agosto de 2027. "Simular en vivo" avanza un día cada 2,5 segundos; Administración, Demostración, la devuelve al inicio.
+
+## Organización del código
 
 ```
-web/src/lib/      Catálogos, estado, reglas de seguimiento y simulación
-web/src/ui/       Componentes comunes, detalle de actividad y carga anual
-web/src/pages/    Pantallas
+web/src/lib/model.js      Catálogos, perfiles, permisos y datos iniciales
+web/src/lib/engine.js     Estado, permisos, estados de actividad, aprobaciones y alertas
+web/src/lib/sim.js        Simulación del trabajo diario
+web/src/lib/analysis.js   Holgura, actividades críticas, efecto de retrasos y recomendaciones
+web/src/lib/assistant.js  Respuestas del asistente
+web/src/lib/xlsx.js       Lectura del Gantt y escritura de Excel
+web/src/lib/export.js     Reportes en PDF y Excel
+web/src/ui/               Componentes comunes, detalle, formularios y gráficos
+web/src/pages/            Pantallas
 ```
 
-Para actualizar las actividades desde el Excel, ejecuta `scripts/extraer_gantt.py`; la aplicación lee `data/actividades.json`.
+## Qué es real y qué está simulado
+
+- **Reales:** las 233 actividades de Tecnosalud, sus fechas y sus responsables, tomados del Excel; la importación, los cálculos, los flujos de aprobación y las descargas.
+- **Propuestos, por validar:** dependencias, prioridades, supervisores, formato de los entregables y confidencialidad. El Excel no los trae.
+- **Simulados:** el avance diario, las incidencias, los correos y el asistente, que responde con reglas y no llama a Claude.
+- **Para la segunda etapa:** ingreso con contraseña, base de datos compartida, almacenamiento de archivos, envío de correos y conexión con Claude. Hoy todo se guarda en el navegador de cada persona y los permisos solo ordenan la pantalla: no protegen datos.
+
+Para actualizar las actividades iniciales desde el Excel, ejecuta `scripts/extraer_gantt.py`. También puedes importar un Excel desde Proyectos.
 
 # Versión anterior (HTML)
 

@@ -6,11 +6,15 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
+    "build:html": "vite build --mode html",
     "preview": "vite preview",
     "test": "node --test"
   },
   "dependencies": {
     "@fontsource-variable/archivo": "^6.0.2",
+    "fflate": "^0.8.4",
+    "jspdf": "^4.2.1",
+    "jspdf-autotable": "^5.0.9",
     "lucide-react": "^1.98.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
@@ -19,6 +23,7 @@
     "@tailwindcss/vite": "^4.3.5",
     "@vitejs/plugin-react": "^6.4.0",
     "tailwindcss": "^4.3.5",
-    "vite": "^8.4.6"
+    "vite": "^8.4.6",
+    "vite-plugin-singlefile": "^2.3.4"
   }
 }

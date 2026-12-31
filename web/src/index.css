@@ -19,9 +19,10 @@
   --color-risk: #d98300;
   --color-late: #c8372d;
   --color-rev: #7657b8;
-  --color-apr: #a8397a;
+  --color-obs: #a8397a;
+  --color-soon: #b89000;
   --color-pend: #a8b7c7;
-  --color-nodate: #a8b7c7;
+  --color-nodate: #ccd7e2;
 }
 
 @layer base {
@@ -43,5 +44,6 @@
   .btn { @apply inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border border-line bg-surface px-3.5 text-sm font-semibold hover:border-accent disabled:opacity-50; }
   .btn-main { @apply border-accent bg-accent text-onaccent hover:brightness-110; }
   .field { @apply min-h-10 rounded-lg border border-line bg-surface px-3 text-sm; }
+  .field-area { @apply w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm; }
   .link { @apply text-left font-medium underline-offset-2 hover:underline; }
 }

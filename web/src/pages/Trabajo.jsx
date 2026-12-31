@@ -1,72 +1,67 @@
 import { useState } from 'react'
-import { Upload } from 'lucide-react'
-import { ACTS, DOC_STATUS, DOC_TONE, PEOPLE } from '../lib/catalog.js'
-import { S, acts, canApprove, canEdit, decide, docName, docsOf, me, now, status, upload } from '../lib/engine.js'
-import { fd, pd, plural } from '../lib/dates.js'
-import { ActList, Chip, Empty, Moves, Page, Panel, Tabs, useUI } from '../ui/kit.jsx'
+import { ChevronLeft, ChevronRight } from 'lucide-react'
+import { MODES } from '../lib/model.js'
+import { S, act, askUpdate, can, canJudge, canReg, fixInc, isMine, leaves, me, openIncs, status, visible } from '../lib/engine.js'
+import { idle, pendingOuts } from '../lib/analysis.js'
+import { add, diff, fd, fdl, plural } from '../lib/dates.js'
+import { ActLink, ActList, Chip, Empty, Field, Filters, Page, Panel, Pick, Tabs, applyFilters, useFilters, useUI } from '../ui/kit.jsx'
+import { DailyForm } from '../ui/Detail.jsx'
+import { Version } from '../ui/Deliver.jsx'
 
-export function Pendientes() {
-  const u = me()
-  const [sel, setSel] = useState(PEOPLE[0])
-  const who = u.per || sel
-  const own = acts().filter((a) => a.ow.includes(who) || (u.area && a.area === u.area)) // un área ve todo lo suyo
-  const L = own.filter((a) => !S.a[a.id].v).sort((a, b) => (a.en || Infinity) - (b.en || Infinity))
-  const g = (...s) => L.filter((a) => s.includes(status(a)))
-  const groups = [['Atender primero', g('late', 'risk')], ['En curso', g('pro')], ['Entregadas, esperan revisión', g('rev', 'apr')], ['Próximas', g('pend')], ['Sin fecha en el Gantt', g('nodate')]]
+const byDue = (a, b) => ((a.en || '9') < (b.en || '9') ? -1 : 1)
+
+export function MisActividades() {
+  const u = me(), mine = leaves(visible()).filter((a) => isMine(a, u)), own = mine.filter((a) => a.own.includes(u.name)), sup = mine.filter((a) => a.sup === u.name)
+  const [side, setSide] = useState(own.length ? 'own' : 'sup'), [f, set] = useFilters(), base = side === 'own' ? own : sup, L = applyFilters(base, f)
+  const G = { now: ['late', 'risk', 'obs'], pro: ['pro', 'soon'], rev: ['rev'], next: ['pend', 'nodate'], done: ['done'] }
+  const of = (k) => L.filter((a) => G[k].includes(status(a))).sort(byDue)
+  const [tab, setTab] = useState(() => ['now', 'pro', 'rev', 'next', 'done'].find((k) => base.some((a) => G[k].includes(status(a)))) || 'now')
   return (
-    <Page title={u.per ? 'Tus pendientes' : `Pendientes de ${who}`} sub={`${L.length} actividades por cerrar.`}
-      actions={!u.per && <label className="text-sm text-mute">Responsable <select className="field ml-2 text-ink" value={sel} onChange={(e) => setSel(e.target.value)}>{PEOPLE.map((p) => <option key={p}>{p}</option>)}</select></label>}>
-      {!L.length && <div className="panel"><Empty>No quedan actividades por cerrar.</Empty></div>}
-      <Panel title="Últimos movimientos"><Moves items={own} max={4} /></Panel>
-      {groups.map(([t, A]) => A.length > 0 && <Group key={who + t} title={t} items={A} />)}
+    <Page title="Mis actividades" sub="Lo que tienes a tu cargo o supervisas. Abre una actividad para registrar avances, subir entregables o pedir más plazo.">
+      {own.length > 0 && sup.length > 0 && <Tabs label="Rol" value={side} onChange={setSide} items={[['own', 'A mi cargo', own.length], ['sup', 'Que superviso', sup.length]]} />}
+      {mine.length ? <><Filters f={f} set={set} L={base} />
+        <Panel><Tabs label="Situación" value={tab} onChange={setTab} items={[['now', 'Por atender'], ['pro', 'En curso'], ['rev', 'En revisión'], ['next', 'Por empezar'], ['done', 'Completadas']].map(([k, l]) => [k, l, of(k).length])} />
+          <div className="mt-3"><ActList key={tab + side} max={15} items={of(tab)} empty="No hay actividades en esta situación." /></div></Panel></>
+        : <Panel><Empty>No tienes actividades asignadas ni a tu supervisión en este proyecto.</Empty></Panel>}
     </Page>
   )
 }
-function Group({ title, items }) {
-  const [all, setAll] = useState(false)
-  return <Panel title={title} note={items.length}><ActList items={all ? items : items.slice(0, 6)} />{items.length > 6 && <button className="btn mt-3" onClick={() => setAll(!all)}>{all ? 'Ver menos' : `Ver las ${items.length}`}</button>}</Panel>
+
+export function Seguimiento() {
+  const { toast, open } = useUI(), [f, set] = useFilters(), all = visible(), L = applyFilters(all, f), u = me()
+  const reg = leaves(L).filter((a) => canReg(a) && a.st && a.st <= S.day && status(a) !== 'rev' && (a.own.includes(u.name) || can('any') || a.sup === u.name)).sort((a, b) => (a.own.includes(u.name) ? 0 : 1) - (b.own.includes(u.name) ? 0 : 1) || byDue(a, b))
+  const [tab, setTab] = useState(u.role === 'res' ? 'reg' : 'dia'), [day, setDay] = useState(S.day), [sel, setSel] = useState('')
+  const ids = new Set(L.map((a) => a.id)), D = S.daily.filter((d) => d.d === day && ids.has(d.act)), quiet = idle(L), I = openIncs(L), cur = reg.find((a) => a.id === +sel) || reg[0]
+  return (
+    <Page title="Seguimiento diario" sub="Avances, dificultades y próximas acciones, día por día.">
+      <Tabs label="Vista" value={tab} onChange={setTab} items={[...(can('own') || can('any') ? [['reg', 'Registrar avance', reg.length]] : []), ['dia', 'Avances del día', D.length], ['sin', 'Sin actualizar', quiet.length], ['inc', 'Incidencias abiertas', I.length]]} />
+      <Filters f={f} set={set} L={all} />
+      {tab === 'reg' && <Panel>{cur ? <div className="grid max-w-[720px] gap-4"><Field label="Actividad"><Pick value={cur.id} onChange={(e) => setSel(e.target.value)} items={reg.map((a) => [a.id, a.name])} /></Field>
+        <p className="flex flex-wrap items-center gap-2"><Chip s={status(cur)} />{cur.en && (diff(S.day, cur.en) >= 0 ? `Quedan ${plural(diff(S.day, cur.en), 'día', 'días')}.` : `Venció hace ${plural(-diff(S.day, cur.en), 'día', 'días')}.`)} {cur.upd ? `Último avance: ${fd(cur.upd)}.` : 'Sin avances previos.'} <button className="link" onClick={() => open(cur.id, 'ent')}>Subir entregable</button></p>
+        <DailyForm key={cur.id} a={cur} /></div> : <Empty>No tienes actividades en curso para registrar.</Empty>}</Panel>}
+      {tab === 'dia' && <Panel><div className="mb-2 flex items-center gap-2"><h2 className="mr-auto text-[17px] font-semibold first-letter:uppercase">{fdl(day)}</h2><button className="btn px-2.5" aria-label="Día anterior" onClick={() => setDay(add(day, -1))}><ChevronLeft size={18} /></button><button className="btn px-2.5" aria-label="Día siguiente" disabled={day >= S.day} onClick={() => setDay(add(day, 1))}><ChevronRight size={18} /></button></div>
+        {D.length ? <ul className="divide-y divide-line">{D.map((d) => <li key={d.id} className="py-3"><ActLink id={d.act} /><p className="text-sm text-mute">{d.by}, avance {d.prog}%</p>
+          <dl className="mt-1 grid gap-x-6 text-sm sm:grid-cols-3">{[['Hecho', d.done], ['Falta', d.todo], ['Próxima acción', d.next], ['Motivo del retraso', d.why], ['Evidencia', d.evid]].map(([l, v]) => v && <div key={l}><dt className="text-mute">{l}</dt><dd>{v}</dd></div>)}</dl>{d.kind && <p className="mt-1 text-sm"><Chip s={d.fixed ? 'done' : 'late'}>{d.kind}</Chip> {d.inc}</p>}</li>)}</ul> : <Empty>No se registraron avances este día.</Empty>}</Panel>}
+      {tab === 'sin' && <Panel title={`Sin avances hace ${S.rules.idle} días o más`}>{quiet.length ? <ul className="divide-y divide-line">{quiet.map((a) => <li key={a.id} className="flex flex-wrap items-center gap-3 py-3"><div className="min-w-0 flex-1 basis-60"><ActLink id={a.id} /><p className="text-sm text-mute">{a.own.join(', ') || 'Sin asignar'}. Último avance: {a.upd ? fd(a.upd) : 'ninguno'}</p></div>{can('ask') && <button className="btn min-h-9" onClick={() => toast(askUpdate(a))}>Pedir avance</button>}</li>)}</ul> : <Empty>Todas las actividades en curso tienen avances recientes.</Empty>}</Panel>}
+      {tab === 'inc' && <Panel>{I.length ? <ul className="divide-y divide-line">{I.map((d) => <li key={d.id} className="flex flex-wrap items-center gap-3 py-3"><div className="min-w-0 flex-1 basis-60"><p className="mb-1"><Chip s={d.kind === 'Bloqueo' ? 'late' : 'risk'}>{d.kind}</Chip> {d.inc}</p><ActLink id={d.act} /><p className="text-sm text-mute">Reportó {d.by} el {fd(d.d)}</p></div>{(canReg(act(d.act)) || can('acts')) && <button className="btn min-h-9" onClick={() => toast(fixInc(d))}>Marcar como resuelto</button>}</li>)}</ul> : <Empty>No hay incidencias ni bloqueos abiertos.</Empty>}</Panel>}
+    </Page>
+  )
 }
 
-export function Documentos() {
-  const { open, toast } = useUI()
-  const [st, setSt] = useState(''), [act, setAct] = useState(''), [over, setOver] = useState(false), [max, setMax] = useState(20)
-  const ready = acts().filter((a) => canEdit(a) && !S.a[a.id].v && !S.a[a.id].r && a.st && a.st <= now()).sort((a, b) => a.en - b.en)
-  const mine = docsOf(acts()).filter((d) => canApprove() || canEdit(ACTS[d.act])), docs = mine.filter((d) => !st || d.st === st)
-  const valid = ready.some((a) => String(a.id) === act)
-  const send = (files) => { if (!valid) return toast('Elige primero la actividad.'); toast(upload(+act, files)); setAct('') }
+export function Entregables({ arg }) {
+  const { open } = useUI(), [f, set] = useFilters(), all = visible(), L = applyFilters(all, f), ids = new Set(L.map((a) => a.id)), [mode, setMode] = useState(''), [n, setN] = useState(20)
+  const outOf = (d) => act(d.act).out.find((o) => o.id === d.out), D = S.dels.filter((d) => ids.has(d.act) && (!mode || outOf(d)?.mode === mode))
+  const newest = new Set(), last = D.filter((d) => { const k = `${d.act}-${d.out}`; return !newest.has(k) && newest.add(k) })
+  const G = { rev: last.filter((d) => d.st === 'rev'), obs: last.filter((d) => ['obs', 'rej'].includes(d.st)), ok: last.filter((d) => d.st === 'ok') }, todo = pendingOuts(L).filter((x) => !x.d && (!mode || x.o.mode === mode))
+  const judge = G.rev.some((d) => canJudge(act(d.act))), [tab, setTab] = useState(G[arg] ? arg : judge || !todo.length ? 'rev' : 'todo'), show = G[tab] || []
   return (
-    <Page title="Documentos" sub="Una actividad se cierra cuando su entregable cumple los requisitos y recibe aprobación.">
-      <Panel title="Subir entregable">
-        <div className="grid gap-3 lg:grid-cols-2">
-          <label className="grid content-start gap-1.5 text-sm font-medium">1. Elige la actividad
-            <select className="field w-full font-normal" value={valid ? act : ''} onChange={(e) => setAct(e.target.value)}><option value="">{plural(ready.length, 'actividad abierta', 'actividades abiertas')}</option>{ready.map((a) => <option key={a.id} value={a.id}>{a.name} (vence {fd(a.en)})</option>)}</select>
-          </label>
-          <div className="grid gap-1.5 text-sm font-medium">2. Agrega el archivo
-            <label onDragOver={(e) => { e.preventDefault(); setOver(true) }} onDragLeave={() => setOver(false)} onDrop={(e) => { e.preventDefault(); setOver(false); send([...e.dataTransfer.files]) }}
-              className={`flex min-h-20 cursor-pointer items-center justify-center gap-2 rounded-lg border-2 border-dashed px-4 text-center font-normal focus-within:outline-2 ${over ? 'border-accent bg-bg' : 'border-line'}`}>
-              <Upload size={18} /> Arrastra el archivo o haz clic para elegirlo
-              <input type="file" multiple className="sr-only" onChange={(e) => { send([...e.target.files]); e.target.value = '' }} />
-            </label>
-          </div>
-        </div>
-        <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
-          <button className="btn" disabled={!valid} onClick={() => send([{ name: docName(ACTS[act]), size: 120000 }])}>Entregar un archivo de ejemplo</button>
-          <p className="text-sm text-mute">Demostración: se registra el nombre del archivo, pero su contenido no se guarda.</p>
-        </div>
-      </Panel>
-      <Panel title="Entregables">
-        <Tabs label="Estado del documento" value={st} onChange={(v) => { setSt(v); setMax(20) }} items={[['', 'Todos', mine.length], ...['apr', 'rev', 'obs', 'ok'].map((s) => [s, DOC_STATUS[s], mine.filter((d) => d.st === s).length])]} />
-        {docs.length ? <ul className="mt-3 divide-y divide-line">{docs.slice(0, max).map((d) => {
-          const a = ACTS[d.act]
-          return (
-            <li key={d.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3">
-              <div className="min-w-0 flex-1 basis-72"><button className="link" onClick={() => open(a.id)}>{a.name}</button><p className="text-sm break-words text-mute">{d.name}</p><p className="text-sm text-mute">{d.by}, {fd(pd(d.date))}{d.st === 'obs' && `. ${d.note}`}</p></div>
-              <Chip s={DOC_TONE[d.st]}>{DOC_STATUS[d.st]}</Chip>
-              {d.st === 'apr' && canApprove() && <div className="flex gap-2"><button className="btn btn-main min-h-9" onClick={() => toast(decide(d.id, true))}>Aprobar</button><button className="btn min-h-9" onClick={() => toast(decide(d.id, false))}>Pedir corrección</button></div>}
-            </li>
-          )
-        })}</ul> : <Empty>No hay documentos en este estado.</Empty>}
-        {docs.length > max && <button className="btn mt-3" onClick={() => setMax(max + 20)}>Ver más</button>}
+    <Page title="Entregables" sub="Cada actividad se completa cuando todos sus entregables están aprobados.">
+      <Tabs label="Estado" value={tab} onChange={(k) => { setTab(k); setN(20) }} items={[['rev', 'En revisión', G.rev.length], ['obs', 'Por corregir', G.obs.length], ['todo', 'Por presentar', todo.length], ['ok', 'Aprobados', G.ok.length]]} />
+      <Filters f={f} set={set} L={all} extra={<Pick aria-label="Modalidad" value={mode} onChange={(e) => setMode(e.target.value)} items={[['', 'Toda modalidad'], ...Object.entries(MODES)]} />} />
+      <Panel>
+        {tab === 'todo' ? (todo.length ? <ul className="divide-y divide-line">{todo.slice(0, n).map(({ a, o }) => <li key={`${a.id}-${o.id}`} className="flex flex-wrap items-center gap-3 py-3"><div className="min-w-0 flex-1 basis-60"><p className="font-medium">{o.name}</p><p className="text-sm text-mute"><ActLink id={a.id} />. {a.own.join(', ') || 'Sin asignar'}, vence el {fd(a.en)}</p></div><Chip s={status(a)} /><button className="btn min-h-9" onClick={() => open(a.id, 'ent')}>{canReg(a) ? 'Presentar' : 'Ver'}</button></li>)}</ul> : <Empty>No falta presentar ningún entregable de actividades iniciadas.</Empty>)
+          : show.length ? <div className="divide-y divide-line">{show.slice(0, n).map((d) => <Version key={d.id} d={d} head={<p className="text-sm text-mute"><ActLink id={d.act} />. {MODES[outOf(d)?.mode] || 'Entregable'}</p>} />)}</div> : <Empty>{{ rev: 'No hay entregables en revisión.', obs: 'No hay entregables por corregir.', ok: 'Aún no hay entregables aprobados.' }[tab]}</Empty>}
+        {(tab === 'todo' ? todo : show).length > n && <button className="btn mt-3" onClick={() => setN(n + 40)}>Ver más</button>}
       </Panel>
     </Page>
   )

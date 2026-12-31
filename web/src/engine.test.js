@@ -1,46 +1,95 @@
-import { test } from 'node:test'
+import test from 'node:test'
 import assert from 'node:assert/strict'
-import { ACTS, T0 } from './lib/catalog.js'
-import * as E from './lib/engine.js'
-import { add, pd } from './lib/dates.js'
-import { answer, QUESTIONS } from './lib/answers.js'
-
-globalThis.localStorage = { getItem: () => null, setItem() {} }
+const mem = {}
+globalThis.localStorage = { getItem: (k) => mem[k] ?? null, setItem: (k, v) => { mem[k] = v } }
+const E = await import('./lib/engine.js'), A = await import('./lib/analysis.js'), B = await import('./lib/assistant.js'), X = await import('./lib/xlsx.js'), R = await import('./lib/export.js')
+const { STATUS, OPEN } = await import('./lib/model.js'), { add } = await import('./lib/dates.js')
 E.start()
+const as = (name) => { const u = E.S.users.find((x) => x.name === name); E.login(u.id); return u }
+const fresh = (name) => { E.reset(); return as(name) }
+const make = (f = {}) => { const r = E.saveAct(null, { name: 'Prueba', desc: '', area: 'Marketing', sec: 'Marketing', own: ['Marketing'], sup: 'Jefatura de Marketing', prio: 'media', st: OPEN, en: add(OPEN, 10), req: [], out: [{ id: 1, name: 'Informe', mode: 'dig', fmt: 'PDF' }], conf: false, up: null, ...f }); assert.ok(!r.err, r.err); return E.act(r.id) }
 
-test('el avance esperado nunca baja y llega a 100', () => {
-  for (const a of ACTS.filter((a) => a.st)) {
-    let p = 0
-    for (let i = -1; i < 372; i += 2) { const e = E.expected(a, add(T0, i)); assert.ok(e >= p - 1e-9 && e <= 100); p = e }
-    assert.equal(E.expected(a, a.en), 100)
+test('abre con las 233 actividades del Gantt y trabajo en curso', () => {
+  fresh('Administrador')
+  const k = E.summary(E.visible())
+  assert.equal(E.S.day, OPEN); assert.equal(k.n, 233)
+  for (const s of ['late', 'risk', 'obs', 'rev', 'pro', 'soon', 'done']) assert.ok(k.c[s] > 0, `sin actividades en ${STATUS[s]}`)
+  assert.ok(E.pendingExts().length > 0)
+})
+test('cada perfil ve y hace solo lo que le corresponde', () => {
+  fresh('Directorio')
+  assert.ok(E.visible().length > 0 && E.visible().every((a) => !a.conf), 'el visualizador no ve información confidencial')
+  const rev = E.S.dels.find((d) => d.st === 'rev')
+  assert.match(E.judge(rev, 'ok'), /no puede/); assert.equal(rev.st, 'rev')
+  assert.ok(E.saveAct(null, {}).err); assert.match(E.setRules({ lead: 1 }), /Solo quien/)
+  as('Marketing'); assert.ok(E.visible().every((a) => E.isMine(a)))
+  as('Jefatura de Marketing'); assert.ok(E.S.acts.filter((a) => a.area !== 'Marketing').every((a) => !E.canJudge(a)))
+  as('Coordinación de ferias'); assert.match(E.judge(rev, 'ok'), /no puede/)
+})
+test('llegar a 100% no completa: hace falta aprobar el entregable', () => {
+  fresh('Coordinación de ferias')
+  const a = make()
+  as('Marketing'); E.saveDaily(a, { prog: 100, kind: '', inc: '' })
+  assert.equal(a.done, ''); assert.notEqual(E.status(a), 'done')
+  E.submit(a, a.out[0], { kind: 'file', name: 'v1.pdf' }); assert.equal(E.status(a), 'rev')
+  as('Jefatura de Marketing'); const d = E.lastDel(a)
+  assert.match(E.judge(d, 'obs', ''), /Escribe/); E.judge(d, 'obs', 'Falta el anexo'); assert.equal(E.status(a), 'obs')
+  as('Marketing'); E.submit(a, a.out[0], { kind: 'file', name: 'v2.pdf' }); assert.equal(E.lastDel(a).v, 2)
+  as('Jefatura de Marketing'); E.judge(E.lastDel(a), 'ok'); assert.equal(E.status(a), 'done')
+  assert.ok(E.S.hist.filter((h) => h.act === a.id).length >= 6)
+})
+test('un entregable físico exige recepción conforme', () => {
+  fresh('Coordinación de ferias')
+  const a = make({ out: [{ id: 1, name: 'Brochures', mode: 'fis', fmt: 'Material publicitario' }] })
+  as('Marketing'); E.submit(a, a.out[0], { kind: 'phys', name: '500 brochures' })
+  as('Jefatura de Marketing'); const d = E.lastDel(a)
+  assert.match(E.judge(d, 'ok'), /recepción/)
+  E.receive(d, { by: 'Almacén', d: OPEN, ok: true, note: '', img: '' }); E.judge(d, 'ok'); assert.ok(a.done)
+})
+test('la ampliación cambia la fecha solo al aprobarse', () => {
+  fresh('Coordinación de ferias')
+  const a = make(), old = a.en, to = add(old, 5)
+  as('Marketing'); E.askExtension(a, to, 'Proveedor'); assert.equal(a.en, old)
+  const e = E.pendingExts([a])[0]; assert.match(E.settleExt(e, true, ''), /no puede/); assert.equal(a.en, old)
+  as('Coordinación de ferias'); E.settleExt(e, true, ''); assert.equal(a.en, to)
+})
+test('dependencias: sin ciclos, y un retraso se propaga', () => {
+  fresh('Coordinación de ferias')
+  const a = make(), b = make({ name: 'Siguiente', st: add(OPEN, 11), en: add(OPEN, 15), req: [a.id] })
+  assert.match(E.saveAct(a.id, { ...a, req: [b.id] }).err, /ciclo/)
+  assert.deepEqual(A.impact(a, 3).list.map((x) => [x.a.id, x.d]), [[b.id, 3]])
+})
+test('subactividades: el avance y las fechas suben a la principal', () => {
+  fresh('Coordinación de ferias')
+  const p = make(); make({ name: 'Sub 1', up: p.id }); const b = make({ name: 'Sub 2', up: p.id, en: add(OPEN, 30) })
+  E.logDaily(b, { prog: 50, kind: '' }); assert.equal(E.progress(p), 25); assert.equal(p.en, add(OPEN, 30))
+})
+test('el asistente responde todas las preguntas sin cambiar datos ni mostrar lo confidencial', () => {
+  for (const who of ['Administrador', 'Gerencia General', 'Coordinación de ferias', 'Marketing', 'Directorio']) {
+    fresh(who)
+    const before = JSON.stringify(E.S), hidden = new Set(E.S.acts.filter((a) => !E.canSee(a)).map((a) => a.id))
+    for (const q of [...B.QUESTIONS, '¿Cómo va Marketing?']) { const r = B.answer(q); assert.ok(r.p && !/undefined|NaN|No entendí/.test(JSON.stringify(r)), q); for (const i of [...(r.items || []), ...(r.fixes || [])]) assert.ok(!hidden.has(i.id), q) }
+    assert.equal(JSON.stringify(E.S), before)
   }
 })
-test('una pausa no suma avance esperado', () => {
-  const a = ACTS.find((a) => a.f === 'tec' && /Mincetur$/.test(a.name) && a.bl.length > 1)
-  assert.ok(E.paused(a, pd('2027-05-01')))
-  assert.equal(E.expected(a, pd('2027-04-01')), E.expected(a, pd('2027-07-01')))
+test('los retrasos escalan según las reglas', () => {
+  fresh('Coordinación de ferias')
+  const a = make({ st: add(OPEN, -5), en: OPEN }); E.advance(7)
+  const L = E.S.alerts.filter((n) => n.act === a.id && n.type === 'late')
+  assert.deepEqual(L.map((n) => n.level), [3, 2, 1]); assert.ok(L[0].to.includes('Gerencia General'))
 })
-test('todos los equipos abren la demostración con trabajo en marcha', () => {
-  const open = (a) => ['pro', 'risk', 'late'].includes(E.status(a))
-  for (const who of ['Ibarra', 'Turin', 'Teresa']) assert.ok(ACTS.some((a) => a.ow.includes(who) && open(a)), who)
-  for (const area of ['Marketing', 'Comercial', 'Operaciones']) assert.ok(ACTS.some((a) => a.area === area && open(a)), area)
-  for (const s of ['apr', 'rev', 'obs']) assert.ok(E.S.docs.some((d) => d.st === s), s)
+test('reportes, y el Gantt exportado se puede volver a importar', async () => {
+  fresh('Administrador')
+  for (const k of Object.keys(R.REPORTS)) { const r = R.build(k, E.visible()); assert.ok(r.sections.length); assert.ok(!/undefined|NaN/.test(JSON.stringify(r)), k) }
+  const [bytes] = R.toExcel(R.build('gantt', E.visible())), back = X.readGantt(X.readXlsx(bytes)[0]).items
+  assert.equal(back.length, 233)
+  E.visible().forEach((a, i) => { assert.equal(back[i].name, a.name); assert.equal(back[i].st, a.st); assert.equal(back[i].en, a.en) })
+  if (process.env.OUT) {
+    const { writeFileSync } = await import('node:fs')
+    for (const k of Object.keys(R.REPORTS)) { const r = R.build(k, E.visible()); writeFileSync(`${process.env.OUT}/${k}.xlsx`, R.toExcel(r)[0]); writeFileSync(`${process.env.OUT}/${k}.pdf`, Buffer.from(await (await R.toPdf(r))[0].arrayBuffer())) }
+  }
 })
-test('entregar y aprobar cierra la actividad; gerencia no puede', () => {
-  E.login('coo')
-  const a = ACTS.find((a) => ['pro', 'risk'].includes(E.status(a)))
-  E.upload(a.id, [{ name: 'borrador.pdf', size: 10 }])
-  assert.equal(E.S.docs[0].st, 'obs')
-  E.upload(a.id, [{ name: 'final.pdf', size: 10 }])
-  assert.equal(E.status(a), 'apr')
-  E.login('ger')
-  assert.equal(E.decide(E.S.docs[0].id, true), '')
-  E.login('coo')
-  E.decide(E.S.docs[0].id, true)
-  assert.equal(E.status(a), 'done')
-})
-test('el año completo se simula y el asistente responde', () => {
-  E.advance(270)
-  for (const q of QUESTIONS) assert.doesNotMatch(JSON.stringify(answer(q)), /undefined|NaN/)
-  assert.ok(E.summary(ACTS).c.done > 100)
+test('seis meses de simulación no rompen nada y caben en el navegador', () => {
+  fresh('Administrador'); E.advance(180)
+  assert.ok(E.S.acts.every((a) => STATUS[E.status(a)] && a.prog >= 0 && a.prog <= 100)); assert.ok(JSON.stringify(E.S).length < 2e6)
 })

@@ -1,96 +1,107 @@
-import { useEffect, useRef, useState } from 'react'
-import { X } from 'lucide-react'
-import { ACTS, DOC_STATUS, DOC_TONE, FAIRS } from '../lib/catalog.js'
-import { S, canApprove, canEdit, criterion, decide, expected, now, paused, saveProgress, status, upload } from '../lib/engine.js'
-import { fd, pct, pd } from '../lib/dates.js'
-import { Bar, Chip, useUI } from './kit.jsx'
+import { useState } from 'react'
+import { Pencil, Plus, X } from 'lucide-react'
+import { PRIO } from '../lib/model.js'
+import { S, act, askExtension, askUpdate, can, canReg, canSee, delsOf, expected, fixInc, kids, nexts, outOk, paused, project, progress, saveDaily, settleExt, status } from '../lib/engine.js'
+import { impact, isCritical, slackMap } from '../lib/analysis.js'
+import { diff, fd, fdy, pct, plural } from '../lib/dates.js'
+import { Bar, Chip, Empty, Field, Modal, Pick, Tabs, useUI } from './kit.jsx'
+import { Outs } from './Deliver.jsx'
 
-function situation(a, s, x, docs) {
-  if (s === 'done') return `Cerrada el ${fd(pd(x.d))}.`
-  if (s === 'apr') return `El entregable cumple los requisitos. Falta la aprobación de ${a.apv}.`
-  if (s === 'rev') return 'El entregable está en revisión de requisitos.'
-  if (docs[0]?.st === 'obs') return `Hay que corregir el entregable: ${docs[0].note}`
+function situation(a, s) {
+  const left = a.en ? diff(S.day, a.en) : 0, need = a.out.filter((o) => !outOk(a, o)).length
+  if (s === 'done') return `Completada el ${fdy(a.done)}, con todos sus entregables aprobados.`
+  if (s === 'rev') return 'Todos los entregables están presentados y esperan revisión.'
+  if (s === 'obs') return 'Un entregable fue observado o rechazado. Hay que presentar una versión corregida.'
   if (s === 'nodate') return 'El Gantt no tiene fechas para esta actividad.'
-  if (s === 'pend') return `Empieza el ${fd(a.st)}.`
-  if (s === 'late') return `Venció el ${fd(a.en)} sin entregable aprobado.`
-  if (paused(a)) return `En pausa según el Gantt. Se retoma el ${fd(a.bl.find(([i]) => i > now())[0])}.`
-  return s === 'risk' ? 'Va por debajo de lo previsto para esta fecha.' : 'Va según lo previsto.'
+  if (s === 'pend') return `Empieza el ${fdy(a.st)}.`
+  if (s === 'late') return `Venció hace ${plural(-left, 'día', 'días')}. ${need ? `Faltan aprobar ${plural(need, 'entregable', 'entregables')}.` : ''}`
+  if (paused(a)) return `En pausa según el Gantt. Se retoma el ${fd(a.bl.find(([i]) => i > S.day)[0])}.`
+  return `${left ? `Quedan ${plural(left, 'día', 'días')}` : 'Vence hoy'}. ${s === 'risk' ? 'Va por debajo de lo previsto o tiene un bloqueo abierto.' : 'Va según lo previsto.'}`
 }
 
-export default function Detail({ id, onClose }) {
-  const { toast, open } = useUI()
-  const ref = useRef(null)
-  const a = ACTS[id], x = S.a[id], s = status(a), docs = S.docs.filter((d) => d.act === id)
-  const [p, setP] = useState(Math.round(x.p / 5) * 5)
-  useEffect(() => { ref.current.showModal() }, [])
-  const pending = docs.find((d) => d.st === 'apr'), editable = canEdit(a) && !x.v && !x.r
-  const links = [...a.req.map((i) => [i, 'Se necesita antes']), ...a.deps.map((i) => [i, 'Se habilita después'])]
+export function DailyForm({ a, onDone }) {
+  const { toast } = useUI()
+  const [f, setF] = useState({ prog: Math.round(a.prog / 5) * 5, done: '', todo: '', kind: '', inc: '', why: '', next: '', evid: '' })
+  const set = (p) => setF({ ...f, ...p }), T = (k, l, ph) => <Field label={l}><textarea rows="2" className="field-area font-normal" placeholder={ph} value={f[k]} onChange={(e) => set({ [k]: e.target.value })} /></Field>
   return (
-    <dialog ref={ref} onClose={onClose} onClick={(e) => e.target === ref.current && ref.current.close()} aria-labelledby="det"
-      className="m-0 ml-auto h-dvh max-h-none w-full max-w-[520px] bg-surface text-ink backdrop:bg-black/40">
-      <div className="grid gap-5 p-5 sm:p-7">
+    <form className="grid gap-3 rounded-lg bg-bg p-4" onSubmit={(e) => { e.preventDefault(); const m = saveDaily(a, f); toast(m); if (/guardado/.test(m)) { set({ done: '', todo: '', kind: '', inc: '', why: '', next: '', evid: '' }); onDone?.() } }}>
+      <Field label={`Avance: ${f.prog}%`}><input type="range" min="0" max="100" step="5" value={f.prog} onChange={(e) => set({ prog: +e.target.value })} className="accent-(--color-accent)" /></Field>
+      <div className="grid gap-3 sm:grid-cols-2">{T('done', 'Qué se hizo', 'Actividades realizadas')}{T('todo', 'Qué falta', 'Actividades pendientes')}</div>
+      <Field label="¿Hubo una dificultad?"><Pick value={f.kind} onChange={(e) => set({ kind: e.target.value })} items={[['', 'No'], ['Incidencia', 'Sí, una incidencia'], ['Bloqueo', 'Sí, un bloqueo que impide avanzar']]} /></Field>
+      {f.kind && T('inc', `Describe ${f.kind === 'Bloqueo' ? 'el bloqueo' : 'la incidencia'}`)}
+      {(f.kind || ['late', 'risk'].includes(status(a))) && T('why', 'Motivo del retraso', 'Opcional')}
+      <div className="grid gap-3 sm:grid-cols-2">{T('next', 'Próxima acción')}<Field label="Evidencia" hint={f.evid}><input type="file" className="text-sm font-normal" onChange={(e) => set({ evid: e.target.files[0]?.name || '' })} /></Field></div>
+      <button className="btn btn-main justify-self-start">Guardar avance</button>
+    </form>
+  )
+}
+function Extension({ a }) {
+  const { toast } = useUI(), [on, setOn] = useState(false), [en, setEn] = useState(''), [why, setWhy] = useState('')
+  const L = S.exts.filter((e) => e.act === a.id), wait = L.find((e) => !e.st)
+  return (
+    <div className="grid gap-3">
+      {L.map((e) => <div key={e.id} className="rounded-lg border border-line p-3"><p><b className="font-semibold">Ampliación al {fd(e.en)}</b>, pedida por {e.by} el {fd(e.d)}</p><p className="text-sm text-mute">{e.why}</p>
+        {e.st ? <p className="mt-1 text-sm">{e.st === 'ok' ? 'Aprobada' : 'Rechazada'} por {e.by2}</p> : can('extend') ? <div className="mt-2 flex gap-2"><button className="btn btn-main min-h-9" onClick={() => toast(settleExt(e, true, ''))}>Aprobar ampliación</button><button className="btn min-h-9" onClick={() => toast(settleExt(e, false, ''))}>Rechazar</button></div> : <p className="mt-1 text-sm">Por decidir</p>}</div>)}
+      {!wait && a.en && canReg(a) && (on ? (
+        <form className="grid gap-3 rounded-lg bg-bg p-4" onSubmit={(e) => { e.preventDefault(); const m = askExtension(a, en, why); toast(m); if (/enviada/.test(m)) { setOn(false); setWhy('') } }}>
+          <Field label="Nueva fecha de fin" hint={`Hoy vence el ${fdy(a.en)}.`}><input type="date" className="field font-normal" value={en} onChange={(e) => setEn(e.target.value)} /></Field>
+          <Field label="Motivo"><textarea rows="2" className="field-area font-normal" value={why} onChange={(e) => setWhy(e.target.value)} /></Field>
+          <div className="flex gap-2"><button className="btn btn-main">Enviar solicitud</button><button type="button" className="btn" onClick={() => setOn(false)}>Cancelar</button></div>
+        </form>
+      ) : <button className="btn justify-self-start" onClick={() => setOn(true)}>Pedir ampliación de plazo</button>)}
+    </div>
+  )
+}
+
+export default function Detail({ id, tab: first, onClose }) {
+  const { toast, open, edit } = useUI()
+  const [tab, setTab] = useState(first || 'res'), [n, setN] = useState(3)
+  const a = act(id)
+  const s = status(a), p = progress(a), K = kids(a), D = S.daily.filter((d) => d.act === id), H = S.hist.filter((h) => h.act === id), slack = slackMap(), sl = slack.get(id)
+  const effect = a.en && !a.done ? impact(a, n) : null, seen = (x) => x && canSee(x)
+  const list = (T, L) => L.length > 0 && <div><h3 className="mb-1 font-semibold">{T}</h3><ul className="divide-y divide-line">{L.map((x) => <li key={x.id} className="flex items-center justify-between gap-3 py-2">{seen(x) ? <button className="link" onClick={() => open(x.id)}>{x.name}</button> : <span>{x.name}</span>}<Chip s={status(x)} /></li>)}</ul></div>
+  return (
+    <Modal side title={a.name} onClose={onClose}>{(close) => (
+      <div className="grid gap-5">
         <div>
-          <div className="flex items-start justify-between gap-3">
-            <p className="text-sm text-mute">{FAIRS[a.f].name}, {a.sec}</p>
-            <button onClick={() => ref.current.close()} aria-label="Cerrar" className="-mt-2 -mr-2 grid size-10 place-items-center rounded-lg hover:bg-bg"><X size={20} /></button>
-          </div>
-          <h2 id="det" className="mb-3 text-xl font-bold text-balance">{a.name}</h2>
-          <Chip s={s} />
-          <p className="mt-3">{situation(a, s, x, docs)}</p>
+          <div className="flex items-start justify-between gap-3"><p className="text-sm text-mute">{project(a.p).name}, {a.area}{a.sec !== a.area ? `, ${a.sec}` : ''}</p><button onClick={close} aria-label="Cerrar" className="-mt-2 -mr-2 grid size-10 shrink-0 place-items-center rounded-lg hover:bg-bg"><X size={20} /></button></div>
+          <h2 className="mb-3 text-xl font-bold text-balance">{a.name}</h2>
+          <div className="flex flex-wrap gap-2"><Chip s={s} />{isCritical(a, slack) && <Chip s="late">Crítica</Chip>}{a.conf && <Chip s="pend">Confidencial</Chip>}</div>
+          <p className="mt-3">{situation(a, s)}</p>
+          <div className="mt-4 mb-2 flex justify-between text-sm"><span>Avance real <b className="tabular-nums">{pct(p)}</b></span>{a.st && <span className="text-mute">Planificado a hoy {pct(expected(a))}</span>}</div>
+          <Bar value={p} mark={a.st ? expected(a) : null} s={s} />
+          {(can('acts') || can('ask')) && !a.done && <div className="mt-4 flex flex-wrap gap-2">
+            {can('acts') && <button className="btn" onClick={() => edit(id)}><Pencil size={16} /> Editar</button>}
+            {can('acts') && !a.up && (K.length > 0 || !delsOf(a).length) && <button className="btn" onClick={() => edit(null, { up: id })}><Plus size={16} /> Subactividad</button>}
+            {can('ask') && <button className="btn" onClick={() => toast(askUpdate(a))}>Pedir avance</button>}
+          </div>}
         </div>
+        <Tabs label="Secciones" value={tab} onChange={setTab} items={[['res', 'Resumen'], ...(K.length ? [] : [['ent', 'Entregables', delsOf(a).length || null], ['seg', 'Seguimiento', D.length || null]]), ['his', 'Historial', H.length || null]]} />
 
-        <div>
-          <div className="mb-2 flex justify-between text-sm"><span>Avance <b className="tabular-nums">{pct(x.p)}</b></span>{a.st && <span className="text-mute">Esperado hoy {pct(expected(a))}</span>}</div>
-          <Bar value={x.p} mark={a.st ? expected(a) : null} s={s} />
-        </div>
-
-        {pending && canApprove() && (
-          <div className="rounded-lg bg-bg p-4">
-            <p className="mb-3 font-medium break-words">{pending.name}</p>
-            <div className="flex flex-wrap gap-2">
-              <button className="btn btn-main" onClick={() => toast(decide(pending.id, true))}>Aprobar y cerrar</button>
-              <button className="btn" onClick={() => toast(decide(pending.id, false))}>Pedir corrección</button>
-            </div>
-          </div>
-        )}
-        {editable && (
-          <div className="grid gap-4 rounded-lg bg-bg p-4">
-            <div>
-              <label htmlFor="avance" className="font-medium">Registrar avance: <span className="tabular-nums">{p}%</span></label>
-              <div className="mt-2 flex items-center gap-3">
-                <input id="avance" type="range" min="0" max="100" step="5" value={p} onChange={(e) => setP(+e.target.value)} className="flex-1 accent-(--color-accent)" />
-                <button className="btn" onClick={() => toast(saveProgress(id, p))}>Guardar</button>
-              </div>
-            </div>
-            <label className="btn btn-main cursor-pointer focus-within:outline-2">
-              Subir entregable
-              <input type="file" multiple className="sr-only" onChange={(e) => { toast(upload(id, [...e.target.files])); e.target.value = '' }} />
-            </label>
-            <p className="text-sm text-mute">Se cierra con: {criterion(a)}</p>
-          </div>
-        )}
-        {!editable && !x.v && !x.r && <p className="text-sm text-mute">Solo {a.own} o Coordinación pueden actualizar esta actividad.</p>}
-
-        <dl className="grid grid-cols-[110px_1fr] gap-x-4 gap-y-2 border-t border-line pt-5">
-          <dt className="text-mute">Responsable</dt><dd>{a.own}</dd>
-          <dt className="text-mute">Fechas</dt><dd>{a.bl.length ? a.bl.map(([i, f]) => <div key={+i}>{fd(i)} a {fd(f)}</div>) : 'Sin fecha en el Gantt'}</dd>
-          <dt className="text-mute">Aprueba</dt><dd>{a.apv}</dd>
-          <dt className="text-mute">Entregable</dt><dd>Archivo de {a.tool}</dd>
-        </dl>
-
-        {docs.length > 0 && (
-          <div><h3 className="mb-1 font-semibold">Entregables</h3>
-            <ul className="divide-y divide-line">{docs.map((d) => (
-              <li key={d.id} className="flex items-start justify-between gap-3 py-2.5"><span className="min-w-0"><span className="block break-words">{d.name}</span><span className="text-sm text-mute">{fd(pd(d.date))}. {d.note}</span></span><Chip s={DOC_TONE[d.st]}>{DOC_STATUS[d.st]}</Chip></li>
-            ))}</ul></div>
-        )}
-        {links.length > 0 && (
-          <div><h3 className="mb-1 font-semibold">Actividades relacionadas</h3>
-            <ul className="divide-y divide-line">{links.map(([i, l]) => (
-              <li key={i} className="flex items-center justify-between gap-3 py-2.5"><span><button className="link" onClick={() => open(i)}>{ACTS[i].name}</button><span className="block text-sm text-mute">{l}</span></span><Chip s={status(ACTS[i])} /></li>
-            ))}</ul></div>
-        )}
+        {tab === 'res' && <>
+          <dl className="grid grid-cols-[120px_minmax(0,1fr)] gap-x-4 gap-y-2">
+            {a.desc && <><dt className="text-mute">Descripción</dt><dd>{a.desc}</dd></>}
+            <dt className="text-mute">Responsables</dt><dd>{a.own.join(', ') || 'Sin asignar'}</dd>
+            <dt className="text-mute">Supervisor</dt><dd>{a.sup || 'Sin supervisor'}</dd>
+            <dt className="text-mute">Fechas</dt><dd>{a.bl.length ? a.bl.map(([i, f]) => <div key={i}>{fdy(i)} a {fdy(f)}</div>) : 'Sin fecha en el Gantt'}</dd>
+            <dt className="text-mute">Prioridad</dt><dd>{PRIO[a.prio]}</dd>
+            {sl != null && <><dt className="text-mute">Holgura</dt><dd>{sl > 0 ? `${plural(sl, 'día', 'días')} sin afectar a otras ni al evento` : 'Ninguna'}</dd></>}
+            <dt className="text-mute">Último avance</dt><dd>{a.upd ? fdy(a.upd) : 'Ninguno'}</dd>
+          </dl>
+          {list('Subactividades', K)}{list('Depende de', a.req.map(act).filter(Boolean))}{list('Habilita', nexts(a))}
+          {effect && can('all') && <div className="rounded-lg bg-bg p-4"><label className="flex flex-wrap items-center gap-2 font-medium">Si se retrasa<input type="number" min="1" max="90" className="field w-20" value={n} onChange={(e) => setN(Math.max(1, Math.min(90, +e.target.value || 1)))} />{n === 1 ? 'día' : 'días'}</label>
+            <p className="mt-2">{effect.list.length ? `Se ${effect.list.length === 1 ? 'mueve 1 actividad' : `mueven ${effect.list.length} actividades`}: ${effect.list.filter((x) => seen(x.a)).slice(0, 4).map((x) => `${x.a.name} (${plural(x.d, 'día', 'días')})`).join(', ')}.` : 'No mueve ninguna otra actividad.'} {effect.crosses.length ? `${plural(effect.crosses.length, 'actividad cruzaría', 'actividades cruzarían')} la fecha del evento.` : ''}</p></div>}
+          <Extension a={a} />
+        </>}
+        {tab === 'ent' && <><p className="text-sm text-mute">La actividad se completa cuando todos estos entregables están aprobados, no al llegar a 100%.</p><Outs a={a} /></>}
+        {tab === 'seg' && <>
+          {canReg(a) && <DailyForm key={a.id} a={a} />}
+          {D.length ? <ul className="divide-y divide-line">{D.map((d) => <li key={d.id} className="py-3"><p><b className="font-semibold">{fdy(d.d)}</b>, {d.by}. Avance {d.prog}%</p>
+            {[['Hecho', d.done], ['Falta', d.todo], ['Motivo del retraso', d.why], ['Próxima acción', d.next], ['Evidencia', d.evid]].map(([l, v]) => v && <p key={l} className="text-sm"><span className="text-mute">{l}:</span> {v}</p>)}
+            {d.kind && <div className="mt-1 flex flex-wrap items-center gap-2 text-sm"><Chip s={d.fixed ? 'done' : 'late'}>{d.kind}</Chip>{d.inc}{d.fixed && <span className="text-mute">Resuelto el {fd(d.fixed)}</span>}{!d.fixed && (canReg(a) || can('acts')) && <button className="btn min-h-8" onClick={() => toast(fixInc(d))}>Marcar como resuelto</button>}</div>}</li>)}</ul> : <Empty>Aún no hay avances registrados.</Empty>}
+        </>}
+        {tab === 'his' && (H.length ? <ul className="divide-y divide-line">{H.map((h, i) => <li key={i} className="py-2.5">{h.txt}<span className="block text-sm text-mute">{h.user}, {fdy(h.d)}</span></li>)}</ul> : <Empty>Sin cambios registrados.</Empty>)}
       </div>
-    </dialog>
+    )}</Modal>
   )
 }
