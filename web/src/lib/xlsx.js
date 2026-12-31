@@ -1,6 +1,6 @@
 // Lectura y escritura de Excel (.xlsx) sin servidor.
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate'
-import { add, dn, valid } from './dates.js'
+import { add, dn, fitBlocks, valid } from './dates.js'
 
 /* ---------- lectura ---------- */
 const ENT = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" }
@@ -40,6 +40,7 @@ const HEADS = {
   code: /^(codigo|cod\.?|n\.?[°º]?|nro\.?|item|id|wbs|edt)$/, name: /^(actividad(es)?|tarea|nombre|nombre de (la )?(tarea|actividad))$/, parent: /^(actividad padre|padre|subactividad de)$/,
   area: /^(area|frente|seccion)$/, own: /^responsables?$/, sup: /^supervisor(es)?$/, prio: /^prioridad$/, st: /^(inicio|comienzo|fecha (de )?inicio)$/,
   en: /^(fin|termino|fecha (de )?(fin|finalizacion|termino)|vencimiento)$/, prog: /^(avance|% ?avance|avance %|% completado)$/, req: /^(predecesoras?|dependencias?|depende de)$/,
+  conf: /^confidencial$/, bl: /^tramos( de trabajo)?$/,
 }
 function toDate(v) {
   if (typeof v === 'number') return v > 20000 && v < 80000 ? add('1899-12-30', Math.floor(v)) : ''
@@ -47,6 +48,8 @@ function toDate(v) {
   const d = m ? `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}` : s.slice(0, 10)
   return valid(d) ? d : ''
 }
+/** "2027-01-01 a 2027-01-07; 2027-02-01 a 2027-02-07" → [[inicio, fin], …] en orden. */
+const toBlocks = (s) => s.split(';').map((x) => x.trim().split(/\s+a\s+/).map(toDate)).filter(([i, f]) => i && f && i <= f).sort(([a], [b]) => (a < b ? -1 : 1))
 /** Hoja con encabezados: una fila por actividad. */
 function readTable({ rows }) {
   for (let r = 1; r < Math.min(rows.length, 15); r++) {
@@ -57,7 +60,8 @@ function readTable({ rows }) {
       const g = (k) => x[col[k]]?.v ?? '', t = (k) => String(g(k)).trim(), p = g('prog')
       let st = toDate(g('st')), en = toDate(g('en'))
       if (st && en && en < st) [st, en] = [en, st]
-      return { code: t('code'), name: t('name'), parent: t('parent'), sec: t('area'), own: t('own'), sup: t('sup'), prio: t('prio'), st: st || en, en: en || st, bl: st || en ? [[st || en, en || st]] : [], prog: typeof p === 'number' ? Math.round(p <= 1 && !/%/.test(rows[r][col.prog].v) ? p * 100 : p) : parseInt(p) || 0, req: t('req').split(/[;,]/).map((q) => q.trim()).filter(Boolean) }
+      st ||= en; en ||= st
+      return { code: t('code'), name: t('name'), parent: t('parent'), sec: t('area'), own: t('own'), sup: t('sup'), prio: t('prio'), st, en, bl: fitBlocks(toBlocks(t('bl')), st, en), conf: t('conf') ? /^(si|s|x|1|true|verdadero)$/.test(nrm(t('conf'))) : undefined, prog: typeof p === 'number' ? Math.round(p <= 1 && !/%/.test(rows[r][col.prog].v) ? p * 100 : p) : parseInt(p) || 0, req: t('req').split(/[;,]/).map((q) => q.trim()).filter(Boolean) }
     })
   }
   return null

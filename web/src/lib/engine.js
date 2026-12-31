@@ -1,6 +1,6 @@
 // Estado de la plataforma: consultas, reglas y acciones con sus permisos.
-import { add, diff, dow, fd, pct, plural, valid } from './dates.js'
-import { DSTATUS, EXT, OPEN, PRIO, PROJECT, START, STATUS, areaOf, baseActs, baseAreas, basePerms, baseRules, baseUsers, nrm, people, suggestReq, supervisorOf } from './model.js'
+import { add, diff, dow, fd, fitBlocks, pct, plural, valid } from './dates.js'
+import { DSTATUS, EXT, OPEN, PRIO, PROJECT, START, STATUS, areaOf, baseActs, baseAreas, basePerms, baseRules, baseUsers, nrm, people, suggestConf, suggestReq } from './model.js'
 import { step } from './sim.js'
 
 const KEY = 'ccl-se-v11'
@@ -104,6 +104,11 @@ export function alert(type, a, to, why, level = 0) {
   S.alerts.length = Math.min(S.alerts.length, 500)
 }
 export const bossOf = (a) => S.areas.find((x) => x.name === a.area)?.boss || 'Gerencia General'
+/** Supervisor propuesto: la jefatura propia del área o, si no tiene, quien coordina el proyecto. */
+export function defaultSup(area, pid = S.cur) {
+  const on = S.users.filter((u) => u.on), boss = S.areas.find((x) => x.name === area)?.boss, coord = project(pid)?.coord
+  return (on.find((u) => u.name === boss && u.area === area) || on.find((u) => u.name === coord) || on.find((u) => u.role === 'coo'))?.name || ''
+}
 export const judges = (a) => S.users.filter((u) => u.on && canJudge(a, u) && u.role !== 'sup').map((u) => u.name)
 export const myAlerts = () => { const u = me(); return S.alerts.filter((n) => act(n.act) && canSee(act(n.act)) && (u.role === 'sup' || n.to.includes(u.name)) && (!S.cur || act(n.act).p === S.cur)) }
 export const readAlert = (n) => { if (!n.read.includes(S.u)) { n.read.push(S.u); commit() } }
@@ -130,10 +135,7 @@ export function checkAct(f, id) {
 }
 export function setDates(a, st, en) {
   if (st === a.st && en === a.en) return
-  // Las pausas del Gantt se conservan mientras quepan en las nuevas fechas.
-  const bl = st ? a.bl.filter(([i, f]) => f >= st && i <= en).map((b) => [...b]) : []
-  if (st) { if (bl.length) { bl[0][0] = st; bl.at(-1)[1] = en } else bl.push([st, en]) }
-  Object.assign(a, { st, en, bl })
+  Object.assign(a, { st, en, bl: fitBlocks(a.bl, st, en) })
 }
 function syncParent(id) {
   const p = act(id), K = p ? kids(p).filter((k) => k.st) : []
@@ -167,6 +169,7 @@ export function saveAct(id, f) {
     if (news.length) alert('asg', a, news, `${me().name} te asignó esta actividad.`)
   }
   if (a.up) syncParent(a.up)
+  if (old) tryClose(a) // pudo quitarse el único entregable pendiente
   audit(`${old ? 'Editó' : 'Creó'} la actividad “${a.name}”`)
   commit()
   return { id: a.id }
@@ -178,7 +181,7 @@ export function removeAct(id) {
   S.acts = S.acts.filter((x) => !ids.has(x.id))
   S.acts.forEach((x) => { if (x.req.some((r) => ids.has(r))) x.req = x.req.filter((r) => !ids.has(r)) })
   for (const k of ['dels', 'daily', 'exts', 'alerts', 'hist']) S[k] = S[k].filter((x) => !ids.has(x.act))
-  touch(); if (a.up) syncParent(a.up)
+  touch(); if (a.up) { syncParent(a.up); tryClose(act(a.up)) }
   audit(`Eliminó la actividad “${a.name}”`)
   commit()
   return 'Actividad eliminada.'
@@ -301,9 +304,11 @@ export function settleExt(e, ok, ans, by = me().name, quiet) {
   if (!quiet && !can('extend')) return 'Tu perfil no puede decidir ampliaciones.'
   if (e.st) return 'Esta solicitud ya fue decidida.'
   const a = act(e.act)
+  if (ok && (!a.en || e.en <= a.en)) return a.en ? `La actividad ya vence el ${fd(a.en)}: aprobar esta solicitud no ampliaría el plazo. Recházala o pide una nueva fecha.` : 'La actividad ya no tiene fechas. Rechaza la solicitud.'
   Object.assign(e, { st: ok ? 'ok' : 'no', ans, by2: by, d2: S.day })
+  const was = a.en
   if (ok) { setDates(a, a.st, e.en); if (a.up) syncParent(a.up) }
-  hist(a, ok ? `Aprobó la ampliación: Fin de “${fd(e.from)}” a “${fd(e.en)}”` : 'Rechazó la ampliación de plazo', by)
+  hist(a, ok ? `Aprobó la ampliación: Fin de “${fd(was)}” a “${fd(e.en)}”` : 'Rechazó la ampliación de plazo', by)
   alert('ext', a, a.own, ok ? `${by} aprobó la ampliación: vence el ${fd(e.en)}.` : `${by} rechazó la ampliación${ans ? `: ${ans}` : '.'}`)
   if (!quiet) { audit(`${ok ? 'Aprobó' : 'Rechazó'} la ampliación de “${a.name}”`); commit() }
   return ok ? 'Ampliación aprobada. El cronograma ya tiene la nueva fecha.' : 'Ampliación rechazada.'
@@ -354,7 +359,7 @@ export function importActs(pid, items) {
   const made = new Map(), first = S.n
   for (const x of items) {
     const area = areaOf(x.sec, S.areas.map((a) => a.name)), own = people(x.own)
-    const a = { id: ++S.n, p: pid, up: null, code: x.code || String(S.n - first), sec: x.sec || area, area, name: x.name, desc: '', own, sup: S.users.some((u) => u.name === x.sup) ? x.sup : supervisorOf(area), prio: Object.keys(PRIO).find((k) => nrm(PRIO[k]) === nrm(x.prio)) || 'media', st: x.st, en: x.en, bl: x.bl, prog: Math.max(0, Math.min(100, x.prog || 0)), req: [], out: [suggestReq(x.name)], conf: false, done: '', upd: '', man: true }
+    const a = { id: ++S.n, p: pid, up: null, code: x.code || String(S.n - first), sec: x.sec || area, area, name: x.name, desc: '', own, sup: S.users.some((u) => u.name === x.sup) ? x.sup : defaultSup(area, pid), prio: Object.keys(PRIO).find((k) => nrm(PRIO[k]) === nrm(x.prio)) || 'media', st: x.st, en: x.en, bl: x.bl, prog: Math.max(0, Math.min(100, x.prog || 0)), req: [], out: [suggestReq(x.name)], conf: x.conf ?? suggestConf(x.name), done: '', upd: '', man: true }
     S.acts.push(a)
     for (const k of [x.code, x.name]) if (k && !made.has(nrm(k))) made.set(nrm(k), a)
     for (const o of own) if (!S.users.some((u) => nrm(u.name) === nrm(o))) S.users.push({ id: ++S.n, name: o, role: 'res', area: '', mail: '', on: true, pr: 'all' })
