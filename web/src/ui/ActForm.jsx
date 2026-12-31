@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Plus, Trash2 } from 'lucide-react'
-import { MODES, PRIO, formatsOf, suggestReq, supervisorOf } from '../lib/model.js'
-import { S, act, can, checkAct, delsOf, kids, makesCycle, removeAct, saveAct } from '../lib/engine.js'
+import { MODES, PRIO, formatsOf, suggestReq } from '../lib/model.js'
+import { S, act, can, checkAct, defaultSup, delsOf, kids, makesCycle, removeAct, saveAct } from '../lib/engine.js'
 import { Field, Modal, Multi, Pick, useUI } from './kit.jsx'
 
 /** Alta y edición de actividades y subactividades. */
@@ -9,7 +9,7 @@ export default function ActForm({ id, preset, onClose }) {
   const { toast, open, confirm } = useUI()
   const a = id && act(id), up = act(a?.up ?? preset?.up), first = S.areas[0].name
   const [f, setF] = useState(() => (a ? { ...Object.fromEntries(['name', 'desc', 'area', 'sec', 'own', 'sub', 'sup', 'prio', 'st', 'en', 'req', 'out', 'conf', 'up'].map((k) => [k, structuredClone(a[k])])) }
-    : { name: '', desc: '', area: up?.area || first, sec: up?.sec || first, own: up?.own || [], sub: up?.sub || '', sup: up?.sup || supervisorOf(first), prio: 'media', st: up?.st || '', en: up?.en || '', req: [], out: [{ ...suggestReq(''), id: 1 }], conf: up?.conf || false, up: up?.id || null, ...preset }))
+    : { name: '', desc: '', area: up?.area || first, sec: up?.sec || first, own: up?.own || [], sub: up?.sub || '', sup: up?.sup || defaultSup(first), prio: 'media', st: up?.st || '', en: up?.en || '', req: [], out: [{ ...suggestReq(''), id: 1 }], conf: up?.conf || false, up: up?.id || null, ...preset }))
   const [err, setErr] = useState('')
   const set = (p) => setF((x) => ({ ...x, ...p }))
   const setOut = (i, p) => set({ out: f.out.map((o, j) => (j === i ? { ...o, ...p } : o)) })
@@ -21,7 +21,7 @@ export default function ActForm({ id, preset, onClose }) {
       <form className="grid gap-4 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); const bad = checkAct(f, id); if (bad) return setErr(bad); const r = saveAct(id, f); if (r.err) return setErr(r.err); close(); toast(a ? 'Cambios guardados.' : 'Actividad creada.'); open(r.id) }}>
         <Field label="Nombre" className="sm:col-span-2"><input className="field font-normal" value={f.name} autoFocus onChange={(e) => set({ name: e.target.value, ...(!a && f.out.length === 1 ? { out: [suggestReq(e.target.value)] } : {}) })} /></Field>
         <Field label="Descripción" className="sm:col-span-2"><textarea rows="2" className="field-area font-normal" value={f.desc} onChange={(e) => set({ desc: e.target.value })} /></Field>
-        <Field label="Área"><Pick value={f.area} disabled={!!up} onChange={(e) => set({ area: e.target.value, sec: e.target.value, ...(a ? {} : { sup: supervisorOf(e.target.value) }) })} items={S.areas.map((x) => x.name)} /></Field>
+        <Field label="Área"><Pick value={f.area} disabled={!!up} onChange={(e) => set({ area: e.target.value, sec: e.target.value, ...(a ? {} : { sup: defaultSup(e.target.value) }) })} items={S.areas.map((x) => x.name)} /></Field>
         <Field label="Frente"><input className="field font-normal" list="secs" value={f.sec} disabled={!!up} onChange={(e) => set({ sec: e.target.value })} /><datalist id="secs">{secs.map((s) => <option key={s} value={s} />)}</datalist></Field>
         <div className="grid content-start gap-1.5 text-sm font-medium">Responsables<fieldset disabled={!can('assign')}><Multi label="responsables" value={f.own} onChange={(own) => set({ own })} empty="Sin asignar" items={S.users.filter((u) => u.on && u.role === 'res').map((u) => u.name)} /></fieldset></div>
         <Field label="Suplente" hint="Recibe el aviso el día del vencimiento."><Pick value={f.sub || ''} disabled={!can('assign')} onChange={(e) => set({ sub: e.target.value })} items={[['', 'Sin suplente'], ...S.users.filter((u) => u.on && u.role === 'res' && !f.own.includes(u.name)).map((u) => u.name)]} /></Field>

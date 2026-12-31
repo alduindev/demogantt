@@ -49,8 +49,8 @@ export function build(kind, L) {
     add2('Ampliaciones de plazo', ['Actividad', 'Pidió', 'De', 'A', 'Motivo', 'Decisión'], S.exts.filter((e) => L.some((a) => a.id === e.act)).map((e) => [act(e.act).name, e.by, e.from, e.en, e.why, { ok: 'Aprobada', no: 'Rechazada' }[e.st] || 'Por decidir']))
   } else if (kind === 'gantt') {
     // Mismas columnas que lee la importación: el archivo puede editarse y volver a cargarse.
-    add2('Cronograma', ['Código', 'Actividad', 'Actividad padre', 'Área', 'Responsable', 'Suplente', 'Supervisor', 'Prioridad', 'Inicio', 'Fin', 'Avance %', 'Predecesoras', 'Estado', 'Entregables'],
-      L.map((a) => [a.code, a.name, act(a.up)?.name || '', a.sec, a.own.join(', '), a.sub || '', a.sup, PRIO[a.prio], a.st, a.en, P(progress(a)), a.req.map((i) => act(i)?.code).filter(Boolean).join(', '), STATUS[status(a)], kids(a).length ? '' : a.out.map((o) => `${o.name} (${MODES[o.mode]})`).join('; ')]))
+    add2('Cronograma', ['Código', 'Actividad', 'Actividad padre', 'Área', 'Responsable', 'Suplente', 'Supervisor', 'Prioridad', 'Inicio', 'Fin', 'Avance %', 'Predecesoras', 'Estado', 'Entregables', 'Confidencial', 'Tramos'],
+      L.map((a) => [a.code, a.name, act(a.up)?.name || '', a.sec, a.own.join(', '), a.sub || '', a.sup, PRIO[a.prio], a.st, a.en, P(progress(a)), a.req.map((i) => act(i)?.code).filter(Boolean).join(', '), STATUS[status(a)], kids(a).length ? '' : a.out.map((o) => `${o.name} (${MODES[o.mode]})`).join('; '), a.conf ? 'Sí' : 'No', a.bl.map(([i, f]) => `${i} a ${f}`).join('; ')]))
     out[0].acts = L
   } else {
     const ids = new Set(L.map((a) => a.id))

@@ -114,6 +114,56 @@ test('reportes, y el Gantt exportado se puede volver a importar', async () => {
     for (const k of Object.keys(R.REPORTS)) { const r = R.build(k, E.visible()); writeFileSync(`${process.env.OUT}/${k}.xlsx`, R.toExcel(r)[0]); writeFileSync(`${process.env.OUT}/${k}.pdf`, Buffer.from(await (await R.toPdf(r))[0].arrayBuffer())) }
   }
 })
+const form = (a) => structuredClone(Object.fromEntries(['name', 'desc', 'area', 'sec', 'own', 'sup', 'prio', 'st', 'en', 'req', 'out', 'conf', 'up'].map((k) => [k, a[k]])))
+const approve = (a, o) => { E.submit(a, o, { kind: 'file', name: 'v1.pdf' }); E.judge(E.lastDel(a, o.id), 'ok') }
+/** Exporta el Gantt, lo importa en un proyecto nuevo y devuelve [originales, copias]. */
+const roundTrip = (edit = (x) => x) => {
+  const L = E.visible(), [bytes] = R.toExcel(R.build('gantt', L)), items = X.readGantt(X.readXlsx(bytes)[0]).items.map(edit)
+  const { id } = E.saveProject(null, { name: 'Copia', desc: '', st: L[0].st, en: '2027-12-01', event: '', coord: '' })
+  E.importActs(id, items)
+  return [L, E.S.acts.filter((a) => a.p === id), id]
+}
+test('reimportar el Gantt conserva lo confidencial', () => {
+  fresh('Administrador')
+  const x = E.visible().find((a) => !a.conf); E.saveAct(x.id, { ...form(x), conf: true }) // marcada a mano, sin palabra clave
+  const [L, C, id] = roundTrip()
+  assert.ok(L.some((a) => a.conf)); assert.deepEqual(C.map((a) => a.conf), L.map((a) => a.conf))
+  as('Directorio'); E.setProject(id); assert.ok(E.visible().length > 0 && E.visible().every((a) => !a.conf))
+  fresh('Administrador')
+  const [M, D] = roundTrip((i) => ({ ...i, conf: undefined })) // archivo sin la columna
+  assert.deepEqual(D.map((a) => a.conf), M.map((a) => a.conf))
+})
+test('reimportar el Gantt conserva las pausas y el avance esperado', () => {
+  fresh('Administrador')
+  const [L, C] = roundTrip()
+  assert.ok(L.some((a) => a.bl.length > 1)); assert.deepEqual(C.map((a) => a.bl), L.map((a) => a.bl)); assert.deepEqual(C.map((a) => E.expected(a)), L.map((a) => E.expected(a)))
+})
+test('quitar lo único pendiente completa la actividad', () => {
+  fresh('Administrador')
+  const o = (id) => ({ id, name: `Informe ${id}`, mode: 'dig', fmt: 'PDF' }), a = make({ out: [o(1), o(2)] })
+  approve(a, a.out[0]); assert.equal(a.done, '')
+  E.saveAct(a.id, { ...form(a), out: [o(1)] }); assert.equal(E.status(a), 'done')
+  const p = make(), x = make({ up: p.id }), y = make({ up: p.id })
+  approve(x, x.out[0]); assert.equal(p.done, '')
+  E.removeAct(y.id); assert.equal(E.status(p), 'done')
+  const q = make(), z = make({ up: q.id }); E.removeAct(z.id); assert.equal(q.done, '', 'sin subactividades, sigue exigiendo su entregable')
+})
+test('aprobar una ampliación nunca acorta el plazo', () => {
+  fresh('Administrador')
+  const a = make(); E.askExtension(a, add(a.en, 5), 'Proveedor')
+  const e = E.pendingExts([a])[0], later = add(a.en, 20)
+  E.saveAct(a.id, { ...form(a), en: later })
+  assert.match(E.settleExt(e, true, ''), /no ampliaría/); assert.equal(a.en, later); assert.equal(e.st, '')
+  E.settleExt(e, false, ''); assert.equal(e.st, 'no'); assert.equal(a.en, later)
+})
+test('el supervisor propuesto sigue al usuario renombrado', () => {
+  fresh('Administrador')
+  assert.equal(E.defaultSup('Marketing'), 'Jefatura de Marketing'); assert.equal(E.defaultSup('Comercial'), 'Coordinación de ferias')
+  for (const [old, name] of [['Jefatura de Marketing', 'Ana'], ['Coordinación de ferias', 'Luis']]) { const u = E.S.users.find((x) => x.name === old); E.saveUser(u.id, { ...u, name }) }
+  assert.equal(E.defaultSup('Marketing'), 'Ana'); assert.equal(E.defaultSup('Comercial'), 'Luis')
+  const [, C] = roundTrip((i) => ({ ...i, sup: '' })); assert.ok(C.every((a) => E.S.users.some((u) => u.name === a.sup)))
+  E.advance(30); assert.ok(E.S.dels.filter((d) => d.j && d.j.d > OPEN).every((d) => E.S.users.some((u) => u.name === d.j.by)))
+})
 test('seis meses de simulación no rompen nada y caben en el navegador', () => {
   fresh('Administrador'); E.advance(180)
   assert.ok(E.S.acts.every((a) => STATUS[E.status(a)] && a.prog >= 0 && a.prog <= 100)); assert.ok(JSON.stringify(E.S).length < 2e6)

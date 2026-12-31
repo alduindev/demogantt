@@ -6,8 +6,8 @@ import { add, fd, fdy, pct, plural } from '../lib/dates.js'
 import { readGantt, readXlsx, writeXlsx } from '../lib/xlsx.js'
 import { Bar, Chip, Empty, Field, Modal, Page, Panel, Pick, XLSX, download, useUI } from '../ui/kit.jsx'
 
-const template = () => download(writeXlsx([{ name: 'Gantt', head: ['Código', 'Actividad', 'Área', 'Responsable', 'Supervisor', 'Prioridad', 'Inicio', 'Fin', 'Avance %', 'Predecesoras', 'Actividad padre'], rows: [
-  ['1', 'Reservar el recinto', 'Planeamiento', 'Ibarra', '', 'Alta', S.day, add(S.day, 14), 0, '', ''], ['2', 'Diseñar el plano', 'Operaciones', 'Turin, Ibarra', '', 'Media', add(S.day, 15), add(S.day, 40), 0, '1', ''], ['2.1', 'Medir el salón', 'Operaciones', 'Turin', '', 'Media', add(S.day, 15), add(S.day, 20), 0, '', '2']] }]), 'plantilla_gantt.xlsx', XLSX)
+const template = () => download(writeXlsx([{ name: 'Gantt', head: ['Código', 'Actividad', 'Área', 'Responsable', 'Supervisor', 'Prioridad', 'Inicio', 'Fin', 'Avance %', 'Predecesoras', 'Actividad padre', 'Confidencial'], rows: [
+  ['1', 'Reservar el recinto', 'Planeamiento', 'Ibarra', '', 'Alta', S.day, add(S.day, 14), 0, '', '', 'No'], ['2', 'Diseñar el plano', 'Operaciones', 'Turin, Ibarra', '', 'Media', add(S.day, 15), add(S.day, 40), 0, '1', '', 'No'], ['2.1', 'Medir el salón', 'Operaciones', 'Turin', '', 'Media', add(S.day, 15), add(S.day, 20), 0, '', '2', 'No']] }]), 'plantilla_gantt.xlsx', XLSX)
 
 export default function Proyectos() {
   const { go } = useUI(), [form, setForm] = useState(null), [imp, setImp] = useState(null)

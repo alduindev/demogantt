@@ -2,7 +2,7 @@
 // No toca lo que el usuario actualiza a mano (campo `man`).
 import { add, diff } from './dates.js'
 import { OPEN } from './model.js'
-import { S, act, addDel, askExtension, expected, isActive, kids, logDaily, outOk, paused, resolve, sampleName, settleExt, status, lastDel } from './engine.js'
+import { S, act, addDel, askExtension, bossOf, expected, isActive, kids, logDaily, outOk, paused, project, resolve, sampleName, settleExt, status, lastDel } from './engine.js'
 
 function rnd() {
   S.r = (S.r + 0x6d2b79f5) | 0
@@ -22,7 +22,7 @@ function deliver(a) {
   for (const o of a.out) if (!outOk(a, o) && lastDel(a, o.id)?.st !== 'rev') addDel(a, o, { name: sampleName(a, o), size: 30000 + Math.round(rnd() * 8e5) }, a.own[0] || 'Equipo Ferias', true)
 }
 function review(d) {
-  const a = act(d.act), o = a.out.find((x) => x.id === d.out), by = a.area === 'Marketing' ? 'Jefatura de Marketing' : 'Gerencia General'
+  const a = act(d.act), o = a.out.find((x) => x.id === d.out), by = bossOf(a)
   if (rnd() < 0.87) {
     if (o && o.mode !== 'dig' && o.mode !== 'def') d.phys = { by: a.sup, d: S.day, ok: true, img: '', note: '' }
     resolve(d, 'ok', '', by, true)
@@ -40,7 +40,7 @@ function ready(own, T) {
 export function step() {
   const t = S.day, shown = S.day > OPEN
   for (const d of S.dels.filter((d) => d.st === 'rev' && !d.man && d.d < t)) if (rnd() < 0.15) review(d)
-  for (const e of S.exts.filter((e) => !e.st && !e.man && e.d < t)) if (rnd() < 0.15) settleExt(e, rnd() < 0.7, '', 'Coordinación de ferias', true)
+  for (const e of S.exts.filter((e) => !e.st && !e.man && e.d < t)) if (rnd() < 0.15) settleExt(e, rnd() < 0.7, '', project(act(e.act).p).coord || 'Sistema', true)
   for (const d of S.daily) if (d.kind && !d.fixed && d.d < t && !act(d.act).man && rnd() < 0.12) d.fixed = t
   let logs = 0
   for (const a of S.acts) {

@@ -59,6 +59,8 @@ export function suggestReq(name) {
       : /presentac|congreso|tematica|charla|conferencia/.test(n) ? ['dig', 'PowerPoint'] : /contrato|carta|solicitud|reglamento|manual|brief|ficha|declaracion|cargo/.test(n) ? ['dig', 'Word'] : ['def', 'Por definir']
   return { id: 1, name: fmt === 'Por definir' ? 'Entregable de la actividad' : `Entregable en ${fmt}`, mode, fmt }
 }
+/** Trata montos y costos: se propone como confidencial. */
+export const suggestConf = (name) => /presupuest|costo|liquidac/.test(nrm(name))
 /** Dependencias propuestas: el Excel no las trae. [actividad previa, actividades que habilita] */
 const DEPS = [
   [/^elaborar plano comercial/, /brochure|infograf|estructura web venta/], [/recopilar cotizaciones/, /^elaborar presupuesto/], [/^elaborar presupuesto/, /costos comercia|ficha de participac/],
@@ -68,14 +70,15 @@ const DEPS = [
   [/^instalar equipos audiovisuales|^verificar (iluminacion|internet)/, /^realizar inspeccion final/], [/^solicitud de inspeccion tecnica/, /^certificado de itse/], [/^requerimiento de stand/, /^confirmar montaje/], [/^registrar indicadores|^cierre con proveedores/, /^elaborar informe de resultados/],
 ]
 export const PROJECT = { id: 1, name: 'Tecnosalud 2027', desc: 'Feria de salud de la Cámara de Comercio de Lima, del 18 al 20 de noviembre de 2027.', st: START, en: '2027-12-01', event: '2027-11-18', coord: 'Coordinación de ferias', off: false }
-export const supervisorOf = (area) => (area === 'Marketing' ? 'Jefatura de Marketing' : 'Coordinación de ferias')
+/** Supervisor de los datos iniciales. Para actividades nuevas, defaultSup en engine.js. */
+const supervisorOf = (area) => (area === 'Marketing' ? 'Jefatura de Marketing' : 'Coordinación de ferias')
 
 export function baseActs() {
   const A = raw.acts.filter((a) => a[0] === 'tec').map(([, s, code, name, own, st, en, av, bl], i) => {
     const sec = raw.secs[s], area = areaOf(sec), n = nrm(name)
     return {
       id: i + 1, p: 1, up: null, code, sec, area, name: name.replace(/^-\s*/, ''), desc: '', own: people(own), sub: '', sup: supervisorOf(area), prio: /contrato|recinto|permiso|licencia|defensa civil|presupuesto$/.test(n) ? 'alta' : 'media',
-      st, en, bl, prog: Math.round((av || 0) * 100), req: [], out: [suggestReq(name)], conf: /presupuest|costo|liquidac/.test(n), done: '', upd: '',
+      st, en, bl, prog: Math.round((av || 0) * 100), req: [], out: [suggestReq(name)], conf: suggestConf(name), done: '', upd: '',
     }
   })
   for (const [a, b] of DEPS) for (const x of A) if (a.test(nrm(x.name))) for (const y of A) if (y !== x && b.test(nrm(y.name)) && !x.req.includes(y.id)) y.req.push(x.id)

@@ -4,3 +4,19 @@ web/dist/
 .qodo/
 __pycache__/
 *.xlsx
+
+# Compilación temporal del HTML único
+web/dist-html/
+
+# Claves y configuración local
+.env
+.env.*
+!.env.example
+
+# Registros y archivos del sistema o del editor
+*.log
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
