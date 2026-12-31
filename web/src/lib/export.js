@@ -1,8 +1,8 @@
 // Reportes: un mismo contenido para la pantalla, el PDF y el Excel.
 import { add, diff, fd, fdy, pct } from './dates.js'
 import { DSTATUS, MODES, PRIO, STATUS } from './model.js'
-import { S, act, audit, commit, delsOf, expected, kids, leaves, me, openIncs, progress, project, status, summary } from './engine.js'
-import { advice, attention, byArea, byOwner, dueWithin, isCritical, pendingOuts, riskLevel, slackMap } from './analysis.js'
+import { S, act, audit, commit, delsOf, expected, kids, lag, leaves, me, openIncs, progress, project, status, summary } from './engine.js'
+import { advice, attention, byArea, byOwner, dueWithin, isCritical, kpis, pendingOuts, riskLevel, slackMap } from './analysis.js'
 import { brief } from './assistant.js'
 import { writeXlsx } from './xlsx.js'
 
@@ -13,13 +13,13 @@ export const REPORTS = {
 }
 const who = (a) => a.own.join(', ') || 'Sin asignar', P = (v) => (v == null ? '' : Math.round(v))
 const ACT = ['Actividad', 'Área', 'Responsable', 'Estado', 'Vence', 'Real %', 'Plan %'], actRow = (a) => [a.name, a.area, who(a), STATUS[status(a)], a.en, P(progress(a)), P(expected(a))]
-const GROUP = ['Actividades', 'Completadas', 'Retrasadas', 'En riesgo', 'Observadas', 'En revisión', 'Real %', 'Plan %', 'Cumplimiento %'], groupRow = (r) => [r.k, r.n, r.c.done, r.c.late, r.c.risk, r.c.obs, r.c.rev, P(r.real), P(r.plan), P(r.comply)]
+const GROUP = ['Actividades', 'Cumplidas', 'Vencidas', 'En riesgo', 'Observadas', 'En revisión', 'Real %', 'Plan %', 'Cumplimiento %'], groupRow = (r) => [r.k, r.n, r.c.done, r.c.late, r.c.risk, r.c.obs, r.c.rev, P(r.real), P(r.plan), P(r.comply)]
 const why = (a) => S.daily.find((d) => d.act === a.id && (d.why || (d.kind && !d.fixed)))
 
 function period(L, from) {
   const ids = new Set(L.map((a) => a.id)), inside = (x) => ids.has(x.act) && x.d >= from && x.d <= S.day, D = S.daily.filter(inside)
   return [
-    { title: 'Actividades completadas', head: ['Actividad', 'Área', 'Responsable', 'Completada'], rows: leaves(L).filter((a) => a.done && a.done >= from).map((a) => [a.name, a.area, who(a), a.done]) },
+    { title: 'Actividades cumplidas', head: ['Actividad', 'Área', 'Responsable', 'Cumplida'], rows: leaves(L).filter((a) => a.done && a.done >= from).map((a) => [a.name, a.area, who(a), a.done]) },
     { title: 'Avances registrados', head: ['Fecha', 'Actividad', 'Registró', 'Avance %', 'Hecho', 'Pendiente', 'Próxima acción'], rows: D.map((d) => [d.d, act(d.act).name, d.by, d.prog, d.done, d.todo, d.next]) },
     { title: 'Incidencias y bloqueos', head: ['Fecha', 'Actividad', 'Tipo', 'Descripción', 'Resuelto'], rows: D.filter((d) => d.kind).map((d) => [d.d, act(d.act).name, d.kind, d.inc, d.fixed || 'No']) },
     { title: 'Entregables presentados', head: ['Fecha', 'Actividad', 'Entregable', 'Versión', 'Presentó', 'Estado'], rows: S.dels.filter(inside).map((d) => [d.d, act(d.act).name, d.name, d.v, d.by, DSTATUS[d.st]]) },
@@ -30,29 +30,31 @@ export function build(kind, L) {
   const start = { diario: S.day, semanal: add(S.day, -6), mensual: `${S.day.slice(0, 7)}-01` }[kind]
   if (kind === 'ejecutivo') {
     const m = slackMap()
-    add2('Indicadores', ['Indicador', 'Valor'], [['Actividades', k.n], ['Avance real', pct(k.real)], ['Avance planificado', pct(k.plan)], ['Completadas', k.c.done], ['Retrasadas', k.c.late], ['En riesgo', k.c.risk], ['Observadas', k.c.obs], ['En revisión', k.c.rev], ['Pendientes', k.c.pend], ['Sin fecha', k.c.nodate], ['Nivel de riesgo', riskLevel(L).l]])
+    add2('Indicadores del plan', ['Indicador', 'Valor', 'Meta', 'Cumple la meta', 'Detalle'], kpis(L).map((x) => [x.l, x.show, x.goal, x.ok == null ? 'Sin datos aún' : x.ok ? 'Sí' : 'No', x.how]))
+    add2('Situación', ['Indicador', 'Valor'], [['Actividades', k.n], ['Avance real', pct(k.real)], ['Avance planificado', pct(k.plan)], ['Cumplidas', k.c.done], ['Vencidas', k.c.late], ['En riesgo', k.c.risk], ['Observadas', k.c.obs], ['En revisión', k.c.rev], ['Pendientes', k.c.pend], ['Sin datos', k.c.nodate], ['Nivel de riesgo', riskLevel(L).l]])
     add2('Recomendaciones del asistente (simulado)', ['Prioridad', 'Acción'], advice(L).map((r, i) => [i + 1, r.t]))
     add2('Atender primero', ACT, attention(L).slice(0, 15).map(actRow))
     add2('Cumplimiento por área', ['Área', ...GROUP], byArea(L).map(groupRow))
     add2('Entregables por aprobar', ['Actividad', 'Entregable', 'Responsable', 'Presentado'], pendingOuts(L).filter((x) => x.d?.st === 'rev').map(({ a, d }) => [a.name, d.name, d.by, d.d]))
     add2('Vencen en 14 días', ACT, dueWithin(L, 14).map(actRow))
     add2('Actividades críticas', [...ACT, 'Holgura (días)'], F.filter((a) => isCritical(a, m)).map((a) => [...actRow(a), m.has(a.id) ? Math.max(0, m.get(a.id)) : '']))
-  } else if (start) { out.push(...period(L, start)); if (kind !== 'diario') { add2('Retrasadas, observadas y en riesgo', ACT, attention(L).map(actRow)); add2(kind === 'semanal' ? 'Vencen en 7 días' : 'Vencen en 30 días', ACT, dueWithin(L, kind === 'semanal' ? 7 : 30).map(actRow)) } }
+  } else if (start) { out.push(...period(L, start)); if (kind !== 'diario') { add2('Vencidas, observadas y en riesgo', ACT, attention(L).map(actRow)); add2(kind === 'semanal' ? 'Vencen en 7 días' : 'Vencen en 30 días', ACT, dueWithin(L, kind === 'semanal' ? 7 : 30).map(actRow)) } }
   else if (kind === 'area' || kind === 'responsable') {
     const G = kind === 'area' ? byArea(L) : byOwner(L)
     add2('Resumen', [kind === 'area' ? 'Área' : 'Responsable', ...GROUP], G.map(groupRow))
     G.forEach((g) => add2(g.k, ACT, g.A.map(actRow)))
   } else if (kind === 'retrasos') {
-    add2('Retrasadas, observadas y en riesgo', ['Actividad', 'Responsable', 'Estado', 'Vencía o vence', 'Días de retraso', 'Real %', 'Plan %', 'Motivo registrado'], attention(L).map((a) => { const d = why(a); return [a.name, who(a), STATUS[status(a)], a.en, a.en < S.day ? diff(a.en, S.day) : 0, P(a.prog), P(expected(a)), d ? d.why || d.inc : 'Sin motivo registrado'] }))
+    add2('Vencidas, observadas y en riesgo', ['Actividad', 'Responsable', 'Estado', 'Vencía o vence', 'Días de retraso', 'Real %', 'Plan %', 'Motivo registrado'], attention(L).map((a) => { const d = why(a); return [a.name, who(a), STATUS[status(a)], a.en, a.en < S.day ? diff(a.en, S.day) : 0, P(a.prog), P(expected(a)), d ? d.why || d.inc : 'Sin motivo registrado'] }))
     add2('Incidencias y bloqueos abiertos', ['Fecha', 'Actividad', 'Tipo', 'Descripción', 'Reportó'], openIncs(L).map((d) => [d.d, act(d.act).name, d.kind, d.inc, d.by]))
     add2('Ampliaciones de plazo', ['Actividad', 'Pidió', 'De', 'A', 'Motivo', 'Decisión'], S.exts.filter((e) => L.some((a) => a.id === e.act)).map((e) => [act(e.act).name, e.by, e.from, e.en, e.why, { ok: 'Aprobada', no: 'Rechazada' }[e.st] || 'Por decidir']))
   } else if (kind === 'gantt') {
     // Mismas columnas que lee la importación: el archivo puede editarse y volver a cargarse.
-    add2('Cronograma', ['Código', 'Actividad', 'Actividad padre', 'Área', 'Responsable', 'Supervisor', 'Prioridad', 'Inicio', 'Fin', 'Avance %', 'Predecesoras', 'Estado', 'Entregables'],
-      L.map((a) => [a.code, a.name, act(a.up)?.name || '', a.sec, a.own.join(', '), a.sup, PRIO[a.prio], a.st, a.en, P(progress(a)), a.req.map((i) => act(i)?.code).filter(Boolean).join(', '), STATUS[status(a)], kids(a).length ? '' : a.out.map((o) => `${o.name} (${MODES[o.mode]})`).join('; ')]))
+    add2('Cronograma', ['Código', 'Actividad', 'Actividad padre', 'Área', 'Responsable', 'Suplente', 'Supervisor', 'Prioridad', 'Inicio', 'Fin', 'Avance %', 'Predecesoras', 'Estado', 'Entregables'],
+      L.map((a) => [a.code, a.name, act(a.up)?.name || '', a.sec, a.own.join(', '), a.sub || '', a.sup, PRIO[a.prio], a.st, a.en, P(progress(a)), a.req.map((i) => act(i)?.code).filter(Boolean).join(', '), STATUS[status(a)], kids(a).length ? '' : a.out.map((o) => `${o.name} (${MODES[o.mode]})`).join('; ')]))
     out[0].acts = L
   } else {
     const ids = new Set(L.map((a) => a.id))
+    add2('Registro por actividad', ['Actividad', 'Responsable', 'Estado', 'Cumplió', 'Días de atraso (+) o adelanto (-)', 'Avance %', 'Alertas enviadas'], F.map((a) => { const n = lag(a); return [a.name, who(a), STATUS[status(a)], a.done ? (n > 0 ? 'Con atraso' : 'A tiempo') : 'No', n ?? '', P(a.prog), a.al || 0] }))
     add2('Historial de cambios', ['Fecha', 'Actividad', 'Usuario', 'Cambio'], S.hist.filter((h) => ids.has(h.act)).map((h) => [h.d, act(h.act).name, h.user, h.txt]))
     add2('Entregables y evidencias', ['Fecha', 'Actividad', 'Entregable', 'Versión', 'Presentó', 'Estado', 'Revisó', 'Recepción física'], L.flatMap((a) => delsOf(a)).sort((a, b) => (a.d < b.d ? 1 : -1)).map((d) => [d.d, act(d.act).name, d.name, d.v, d.by, DSTATUS[d.st], d.j?.by || '', d.phys ? `${d.phys.by}, ${fdy(d.phys.d)}, ${d.phys.ok ? 'conforme' : 'no conforme'}` : '']))
   }
@@ -69,7 +71,7 @@ export function toExcel(r) {
   log(r, 'Excel')
   return [bytes, file(r, 'xlsx')]
 }
-const RGB = { done: [43, 138, 91], pro: [74, 159, 220], risk: [217, 131, 0], late: [200, 55, 45], rev: [118, 87, 184], obs: [168, 57, 122], soon: [184, 144, 0], pend: [168, 183, 199], nodate: [168, 183, 199] }
+const RGB = { done: [43, 138, 91], pro: [74, 159, 220], risk: [217, 131, 0], late: [200, 55, 45], rev: [118, 87, 184], obs: [168, 57, 122], pend: [168, 183, 199], nodate: [168, 183, 199] }
 const show = (v) => (/^\d{4}-\d\d-\d\d$/.test(v) ? fdy(v) : String(v ?? ''))
 export async function toPdf(r) {
   const [{ jsPDF }, { default: table }] = await Promise.all([import('jspdf'), import('jspdf-autotable')])

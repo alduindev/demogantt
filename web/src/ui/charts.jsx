@@ -4,7 +4,7 @@ import { S } from '../lib/engine.js'
 import { diff, fd, fdy, pct, plural } from '../lib/dates.js'
 import { Empty, tone } from './kit.jsx'
 
-const ORDER = ['done', 'rev', 'pro', 'soon', 'risk', 'obs', 'late', 'pend', 'nodate']
+const ORDER = ['done', 'rev', 'pro', 'risk', 'obs', 'late', 'pend', 'nodate']
 /** Actividades por estado: una barra con partes que filtran. */
 export function StatusBar({ c, n, onPick, picked }) {
   const L = ORDER.filter((s) => c[s])
@@ -43,6 +43,18 @@ export function SCurve({ data, event }) {
     </figure>
   )
 }
+/** Indicadores del plan con su meta. */
+export function Kpis({ rows }) {
+  return (
+    <ul className="grid gap-x-8 sm:grid-cols-2 xl:grid-cols-3">{rows.map((r) => (
+      <li key={r.key} className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3 border-t border-line py-3">
+        <span className="font-medium">{r.l}</span><b className={`font-semibold tabular-nums ${r.ok == null ? 'text-sm text-mute' : 'text-xl'}`}>{r.show}</b>
+        <span className="text-sm text-mute">{r.how}</span>{r.ok != null && <span className="chip" style={tone(r.ok ? 'done' : 'late')}>{r.ok ? 'En meta' : 'Fuera de meta'}</span>}
+        <span className="text-sm text-mute">Meta: {r.goal}</span>
+      </li>
+    ))}</ul>
+  )
+}
 /** Cumplimiento por área o responsable; cada fila filtra. */
 export function Compliance({ rows, onPick, picked, max = 8 }) {
   const [all, setAll] = useState(false)
@@ -53,7 +65,7 @@ export function Compliance({ rows, onPick, picked, max = 8 }) {
         return <li key={r.k}><button aria-pressed={picked === r.k} onClick={() => onPick(r.k)} className="grid w-full grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-1 rounded-md px-2 py-2 text-left hover:bg-bg aria-pressed:bg-bg">
           <span className="truncate font-medium">{r.k}</span><b className="text-sm font-semibold tabular-nums">{v == null ? 'Sin iniciar' : pct(v)}</b>
           <span className="col-span-2 h-2 rounded-full bg-line"><i className="block h-full rounded-full bg-(--c)" style={{ ...tone(s), width: `${v ?? 0}%` }} /></span>
-          <span className="col-span-2 text-sm text-mute">{r.c.done} de {r.n} completadas{bad ? `, ${plural(bad, 'con desvío', 'con desvíos')}` : ''}</span>
+          <span className="col-span-2 text-sm text-mute">{r.c.done} de {r.n} cumplidas{bad ? `, ${plural(bad, 'con desvío', 'con desvíos')}` : ''}</span>
         </button></li>
       })}</ul>
       {rows.length > max && <button className="btn mt-2" onClick={() => setAll(!all)}>{all ? 'Ver menos' : `Ver los ${rows.length}`}</button>}

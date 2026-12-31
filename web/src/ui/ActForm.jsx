@@ -8,8 +8,8 @@ import { Field, Modal, Multi, Pick, useUI } from './kit.jsx'
 export default function ActForm({ id, preset, onClose }) {
   const { toast, open, confirm } = useUI()
   const a = id && act(id), up = act(a?.up ?? preset?.up), first = S.areas[0].name
-  const [f, setF] = useState(() => (a ? { ...Object.fromEntries(['name', 'desc', 'area', 'sec', 'own', 'sup', 'prio', 'st', 'en', 'req', 'out', 'conf', 'up'].map((k) => [k, structuredClone(a[k])])) }
-    : { name: '', desc: '', area: up?.area || first, sec: up?.sec || first, own: up?.own || [], sup: up?.sup || supervisorOf(first), prio: 'media', st: up?.st || '', en: up?.en || '', req: [], out: [{ ...suggestReq(''), id: 1 }], conf: up?.conf || false, up: up?.id || null, ...preset }))
+  const [f, setF] = useState(() => (a ? { ...Object.fromEntries(['name', 'desc', 'area', 'sec', 'own', 'sub', 'sup', 'prio', 'st', 'en', 'req', 'out', 'conf', 'up'].map((k) => [k, structuredClone(a[k])])) }
+    : { name: '', desc: '', area: up?.area || first, sec: up?.sec || first, own: up?.own || [], sub: up?.sub || '', sup: up?.sup || supervisorOf(first), prio: 'media', st: up?.st || '', en: up?.en || '', req: [], out: [{ ...suggestReq(''), id: 1 }], conf: up?.conf || false, up: up?.id || null, ...preset }))
   const [err, setErr] = useState('')
   const set = (p) => setF((x) => ({ ...x, ...p }))
   const setOut = (i, p) => set({ out: f.out.map((o, j) => (j === i ? { ...o, ...p } : o)) })
@@ -24,6 +24,7 @@ export default function ActForm({ id, preset, onClose }) {
         <Field label="Área"><Pick value={f.area} disabled={!!up} onChange={(e) => set({ area: e.target.value, sec: e.target.value, ...(a ? {} : { sup: supervisorOf(e.target.value) }) })} items={S.areas.map((x) => x.name)} /></Field>
         <Field label="Frente"><input className="field font-normal" list="secs" value={f.sec} disabled={!!up} onChange={(e) => set({ sec: e.target.value })} /><datalist id="secs">{secs.map((s) => <option key={s} value={s} />)}</datalist></Field>
         <div className="grid content-start gap-1.5 text-sm font-medium">Responsables<fieldset disabled={!can('assign')}><Multi label="responsables" value={f.own} onChange={(own) => set({ own })} empty="Sin asignar" items={S.users.filter((u) => u.on && u.role === 'res').map((u) => u.name)} /></fieldset></div>
+        <Field label="Suplente" hint="Recibe el aviso el día del vencimiento."><Pick value={f.sub || ''} disabled={!can('assign')} onChange={(e) => set({ sub: e.target.value })} items={[['', 'Sin suplente'], ...S.users.filter((u) => u.on && u.role === 'res' && !f.own.includes(u.name)).map((u) => u.name)]} /></Field>
         <Field label="Supervisor"><Pick value={f.sup} disabled={!can('assign')} onChange={(e) => set({ sup: e.target.value })} items={[['', 'Sin supervisor'], ...S.users.filter((u) => u.on && ['ger', 'coo'].includes(u.role)).map((u) => u.name)]} /></Field>
         <Field label="Inicio" hint={parent ? 'Se calcula con las subactividades.' : ''}><input type="date" className="field font-normal" disabled={parent} value={f.st} onChange={(e) => set({ st: e.target.value })} /></Field>
         <Field label="Fin"><input type="date" className="field font-normal" disabled={parent} value={f.en} onChange={(e) => set({ en: e.target.value })} /></Field>

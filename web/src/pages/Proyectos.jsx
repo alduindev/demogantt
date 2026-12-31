@@ -21,7 +21,7 @@ export default function Proyectos() {
           <Panel key={p.id} title={p.name} action={<Chip s={p.off ? 'pend' : r.s}>{p.off ? 'Archivado' : `Riesgo ${r.l.toLowerCase()}`}</Chip>}>
             {p.desc && <p className="mb-2">{p.desc}</p>}
             <p className="text-sm text-mute">{fdy(p.st)} a {fdy(p.en)}{p.event ? `. Evento: ${fdy(p.event)}` : ''}. Coordina {p.coord || 'por definir'}.</p>
-            {k.n ? <><div className="mt-4 mb-2 flex justify-between text-sm"><span>Avance real <b>{pct(k.real)}</b></span><span className="text-mute">Planificado {pct(k.plan)}</span></div><Bar value={k.real} mark={k.plan} /><p className="mt-3">{k.c.done} de {plural(k.n, 'actividad completada', 'actividades completadas')}, {k.c.late} retrasadas y {k.c.risk} en riesgo.</p></> : <Empty>Aún no tiene actividades.</Empty>}
+            {k.n ? <><div className="mt-4 mb-2 flex justify-between text-sm"><span>Avance real <b>{pct(k.real)}</b></span><span className="text-mute">Planificado {pct(k.plan)}</span></div><Bar value={k.real} mark={k.plan} /><p className="mt-3">{k.c.done} de {plural(k.n, 'actividad cumplida', 'actividades cumplidas')}, {k.c.late} vencidas y {k.c.risk} en riesgo.</p></> : <Empty>Aún no tiene actividades.</Empty>}
             <div className="mt-4 flex flex-wrap gap-2"><button className="btn btn-main" onClick={() => { setProject(p.id); go('gantt') }}>Abrir cronograma</button>{edit && <button className="btn" onClick={() => setForm(p)}>Editar</button>}{edit && can('acts') && <button className="btn" onClick={() => setImp({ pid: p.id })}>Importar actividades</button>}</div>
           </Panel>
         )

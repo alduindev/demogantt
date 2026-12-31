@@ -13,14 +13,14 @@ const byDue = (a, b) => ((a.en || '9') < (b.en || '9') ? -1 : 1)
 export function MisActividades() {
   const u = me(), mine = leaves(visible()).filter((a) => isMine(a, u)), own = mine.filter((a) => a.own.includes(u.name)), sup = mine.filter((a) => a.sup === u.name)
   const [side, setSide] = useState(own.length ? 'own' : 'sup'), [f, set] = useFilters(), base = side === 'own' ? own : sup, L = applyFilters(base, f)
-  const G = { now: ['late', 'risk', 'obs'], pro: ['pro', 'soon'], rev: ['rev'], next: ['pend', 'nodate'], done: ['done'] }
+  const G = { now: ['late', 'risk', 'obs'], pro: ['pro'], rev: ['rev'], next: ['pend', 'nodate'], done: ['done'] }
   const of = (k) => L.filter((a) => G[k].includes(status(a))).sort(byDue)
   const [tab, setTab] = useState(() => ['now', 'pro', 'rev', 'next', 'done'].find((k) => base.some((a) => G[k].includes(status(a)))) || 'now')
   return (
     <Page title="Mis actividades" sub="Lo que tienes a tu cargo o supervisas. Abre una actividad para registrar avances, subir entregables o pedir más plazo.">
       {own.length > 0 && sup.length > 0 && <Tabs label="Rol" value={side} onChange={setSide} items={[['own', 'A mi cargo', own.length], ['sup', 'Que superviso', sup.length]]} />}
       {mine.length ? <><Filters f={f} set={set} L={base} />
-        <Panel><Tabs label="Situación" value={tab} onChange={setTab} items={[['now', 'Por atender'], ['pro', 'En curso'], ['rev', 'En revisión'], ['next', 'Por empezar'], ['done', 'Completadas']].map(([k, l]) => [k, l, of(k).length])} />
+        <Panel><Tabs label="Situación" value={tab} onChange={setTab} items={[['now', 'Por atender'], ['pro', 'En curso'], ['rev', 'En revisión'], ['next', 'Por empezar'], ['done', 'Cumplidas']].map(([k, l]) => [k, l, of(k).length])} />
           <div className="mt-3"><ActList key={tab + side} max={15} items={of(tab)} empty="No hay actividades en esta situación." /></div></Panel></>
         : <Panel><Empty>No tienes actividades asignadas ni a tu supervisión en este proyecto.</Empty></Panel>}
     </Page>

@@ -37,8 +37,9 @@ export function readXlsx(bytes) {
 
 const nrm = (s) => String(s ?? '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim()
 const HEADS = {
-  code: /^(codigo|cod\.?|n\.?[°º]?|nro\.?|item|id|wbs|edt)$/, name: /^(actividad(es)?|tarea|nombre|nombre de (la )?(tarea|actividad))$/, parent: /^(actividad padre|padre|subactividad de)$/,
-  area: /^(area|frente|seccion)$/, own: /^responsables?$/, sup: /^supervisor(es)?$/, prio: /^prioridad$/, st: /^(inicio|comienzo|fecha (de )?inicio)$/,
+  sub: /^suplente$/, out: /^entregable$/,
+  code: /^(id unico|codigo|cod\.?|n\.?[°º]?|nro\.?|item|id|wbs|edt)$/, name: /^(actividad(es)?|tarea|nombre|nombre de (la )?(tarea|actividad))$/, parent: /^(actividad padre|padre|subactividad de)$/,
+  area: /^(bloque|area|frente|seccion)$/, own: /^responsables?$/, sup: /^supervisor(es)?$/, prio: /^prioridad$/, st: /^(inicio|comienzo|fecha (de )?inicio)$/,
   en: /^(fin|termino|fecha (de )?(fin|finalizacion|termino)|vencimiento)$/, prog: /^(avance|% ?avance|avance %|% completado)$/, req: /^(predecesoras?|dependencias?|depende de)$/,
 }
 function toDate(v) {
@@ -57,7 +58,7 @@ function readTable({ rows }) {
       const g = (k) => x[col[k]]?.v ?? '', t = (k) => String(g(k)).trim(), p = g('prog')
       let st = toDate(g('st')), en = toDate(g('en'))
       if (st && en && en < st) [st, en] = [en, st]
-      return { code: t('code'), name: t('name'), parent: t('parent'), sec: t('area'), own: t('own'), sup: t('sup'), prio: t('prio'), st: st || en, en: en || st, bl: st || en ? [[st || en, en || st]] : [], prog: typeof p === 'number' ? Math.round(p <= 1 && !/%/.test(rows[r][col.prog].v) ? p * 100 : p) : parseInt(p) || 0, req: t('req').split(/[;,]/).map((q) => q.trim()).filter(Boolean) }
+      return { code: t('code'), name: t('name'), parent: t('parent'), sec: t('area'), own: t('own'), sup: t('sup'), sub: t('sub'), out: t('out'), prio: t('prio'), st: st || en, en: en || st, bl: st || en ? [[st || en, en || st]] : [], prog: typeof p === 'number' ? Math.round(p <= 1 && !/%/.test(rows[r][col.prog].v) ? p * 100 : p) : parseInt(p) || 0, req: t('req').split(/[;,]/).map((q) => q.trim()).filter(Boolean) }
     })
   }
   return null

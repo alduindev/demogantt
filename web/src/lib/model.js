@@ -5,8 +5,8 @@ export const START = '2026-12-01', OPEN = '2027-08-25' // primer día del Gantt 
 export const nrm = (s) => String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim()
 
 export const STATUS = {
-  late: 'Retrasado', risk: 'En riesgo', soon: 'Próximo a vencer', obs: 'Observado', rev: 'En revisión',
-  pro: 'En progreso', pend: 'Pendiente', nodate: 'Sin fecha', done: 'Completado',
+  late: 'Vencida', risk: 'En riesgo', obs: 'Observada', rev: 'En revisión',
+  pro: 'En curso', pend: 'Pendiente', nodate: 'Sin datos', done: 'Cumplida',
 }
 export const DSTATUS = { rev: 'En revisión', ok: 'Aprobado', obs: 'Observado', rej: 'Rechazado' }
 export const DTONE = { rev: 'rev', ok: 'done', obs: 'obs', rej: 'late' }
@@ -35,7 +35,8 @@ export const basePerms = () => ({
   sup: allow(...Object.keys(PERMS)), ger: allow('all', 'conf', 'approve', 'extend', 'ask', 'reports'),
   coo: allow('all', 'conf', 'projects', 'acts', 'assign', 'own', 'extend', 'ask', 'reports'), res: allow('own'), vis: allow('all', 'reports'),
 })
-export const baseRules = () => ({ lead: 7, idle: 7, risk: 15, slack: 3, esc: [1, 3, 7], email: true, morning: '08:30' })
+/** Reglas del plan de trabajo del agente. pre: avisos previos; esc: días de atraso para avisar al encargado y a Gerencia; high: a Gerencia si la prioridad es alta. */
+export const baseRules = () => ({ lead: 7, pre: [7, 3, 1], idle: 7, risk: 20, slack: 3, esc: [1, 3], high: 1, email: true, morning: '08:30' })
 
 /** Área a la que pertenece cada frente del Gantt. */
 const FRONTS = {
@@ -73,7 +74,7 @@ export function baseActs() {
   const A = raw.acts.filter((a) => a[0] === 'tec').map(([, s, code, name, own, st, en, av, bl], i) => {
     const sec = raw.secs[s], area = areaOf(sec), n = nrm(name)
     return {
-      id: i + 1, p: 1, up: null, code, sec, area, name: name.replace(/^-\s*/, ''), desc: '', own: people(own), sup: supervisorOf(area), prio: /contrato|recinto|permiso|licencia|defensa civil|presupuesto$/.test(n) ? 'alta' : 'media',
+      id: i + 1, p: 1, up: null, code, sec, area, name: name.replace(/^-\s*/, ''), desc: '', own: people(own), sub: '', sup: supervisorOf(area), prio: /contrato|recinto|permiso|licencia|defensa civil|presupuesto$/.test(n) ? 'alta' : 'media',
       st, en, bl, prog: Math.round((av || 0) * 100), req: [], out: [suggestReq(name)], conf: /presupuest|costo|liquidac/.test(n), done: '', upd: '',
     }
   })

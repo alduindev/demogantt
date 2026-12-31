@@ -64,7 +64,7 @@ export function answer(q) {
   }
   if (/area/.test(s) && !area) {
     const A = byArea(L).filter((x) => x.c.late + x.c.risk + x.c.obs).sort((a, b) => b.c.late - a.c.late || b.c.risk + b.c.obs - a.c.risk - a.c.obs)
-    return A.length ? { p: `${A[0].k} es el área con más desviaciones hoy.`, items: A.map((x) => ({ t: x.k, s: `${x.c.late} retrasadas, ${x.c.risk} en riesgo, ${x.c.obs} observadas. Cumple ${pct(x.comply ?? 100)} de lo previsto.` })) } : { p: 'Ninguna área tiene actividades retrasadas, observadas ni en riesgo.' }
+    return A.length ? { p: `${A[0].k} es el área con más desviaciones hoy.`, items: A.map((x) => ({ t: x.k, s: `${x.c.late} vencidas, ${x.c.risk} en riesgo, ${x.c.obs} observadas. Cumple ${pct(x.comply ?? 100)} de lo previsto.` })) } : { p: 'Ninguna área tiene actividades vencidas, observadas ni en riesgo.' }
   }
   if (/responsable|quien|pendiente/.test(s)) {
     const P = pendingOuts(L), m = {}
@@ -77,7 +77,7 @@ export function answer(q) {
   }
   if (/retras|atras|podria|riesgo|incumpl/.test(s)) {
     const A = attention(L).filter((a) => status(a) !== 'obs')
-    return A.length ? { p: `${plural(A.length, 'actividad podría', 'actividades podrían')} retrasar el proyecto${scope}. Primero las vencidas y las más desviadas:`, items: A.slice(0, 8).map((a) => { const f = forecast(a), k = nexts(a).filter((b) => !b.done).length; return { ...line(a), s: `${line(a).s}${f && f > a.en ? ` A este ritmo terminaría el ${fdy(f)}.` : ''}${k ? ` Afecta a ${k}.` : ''}` } }) } : { p: `Ninguna actividad está retrasada ni en riesgo${scope}.` }
+    return A.length ? { p: `${plural(A.length, 'actividad podría', 'actividades podrían')} retrasar el proyecto${scope}. Primero las vencidas y las más desviadas:`, items: A.slice(0, 8).map((a) => { const f = forecast(a), k = nexts(a).filter((b) => !b.done).length; return { ...line(a), s: `${line(a).s}${f && f > a.en ? ` A este ritmo terminaría el ${fdy(f)}.` : ''}${k ? ` Afecta a ${k}.` : ''}` } }) } : { p: `Ninguna actividad está vencida ni en riesgo${scope}.` }
   }
   if (/estado|resumen|general|como va|como vamos|avance|informe/.test(s) || who || area) return { p: brief(L, scope), items: attention(L).slice(0, 4).map(line) }
   return { p: 'No entendí la pregunta. Puedo responder sobre estado, retrasos, responsables, vencimientos, áreas, actividades críticas, incidencias, evidencias, ajustes y efectos de un retraso.' }
@@ -85,5 +85,5 @@ export function answer(q) {
 /** Resumen ejecutivo en un párrafo. */
 export function brief(L, scope = '') {
   const k = summary(L), r = riskLevel(L), due = dueWithin(L, 7).length, ev = S.projects.find((p) => p.id === S.cur)?.event
-  return `Al ${fd(S.day)}, el avance real${scope} es ${pct(k.real)} frente a ${pct(k.plan)} planificado. Hay ${k.c.done} de ${k.n} actividades completadas, ${k.c.late} retrasadas, ${k.c.risk} en riesgo y ${k.c.rev} en revisión. ${due ? `${plural(due, 'vence', 'vencen')} en 7 días. ` : ''}El nivel de riesgo es ${r.l.toLowerCase()}.${ev && ev > S.day && !scope ? ` Faltan ${diff(S.day, ev)} días para el evento.` : ''}`
+  return `Al ${fd(S.day)}, el avance real${scope} es ${pct(k.real)} frente a ${pct(k.plan)} planificado. Hay ${k.c.done} de ${k.n} actividades cumplidas, ${k.c.late} vencidas, ${k.c.risk} en riesgo y ${k.c.rev} en revisión. ${due ? `${plural(due, 'vence', 'vencen')} en 7 días. ` : ''}El nivel de riesgo es ${r.l.toLowerCase()}.${ev && ev > S.day && !scope ? ` Faltan ${diff(S.day, ev)} días para el evento.` : ''}`
 }

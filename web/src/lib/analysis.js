@@ -1,6 +1,6 @@
 // Ruta crítica, efecto de retrasos, riesgo y recomendaciones. Son cálculos sobre el cronograma, no un modelo de IA.
 import { add, diff, dow, fdy, plural } from './dates.js'
-import { S, act, bossOf, delsOf, expected, isActive, kids, leaves, nexts, openIncs, outOk, paused, progress, project, status, summary } from './engine.js'
+import { S, act, bossOf, delsOf, lag, missing, expected, isActive, kids, leaves, nexts, openIncs, outOk, paused, progress, project, status, summary } from './engine.js'
 
 /** Días que la actividad puede atrasarse sin afectar a otra ni al evento (o al cierre, si es posterior). */
 export function slackMap() {
@@ -63,7 +63,7 @@ export const byOwner = (L) => groupBy(L, (a) => (a.own.length ? a.own : ['Sin as
 
 /** Nivel de riesgo: pesa retrasos (3), observados (2) y en riesgo (1) sobre las actividades en curso. */
 export function riskLevel(L) {
-  const { c } = summary(L), open = c.late + c.obs + c.risk + c.soon + c.pro + c.rev, x = open ? (3 * c.late + 2 * c.obs + c.risk) / (3 * open) : 0
+  const { c } = summary(L), open = c.late + c.obs + c.risk + c.pro + c.rev, x = open ? (3 * c.late + 2 * c.obs + c.risk) / (3 * open) : 0
   const [l, s] = x >= 0.5 ? ['Crítico', 'late'] : x >= 0.3 ? ['Alto', 'late'] : x >= 0.12 ? ['Medio', 'risk'] : ['Bajo', 'done']
   return { l, s, x }
 }
@@ -76,10 +76,10 @@ export function advice(L) {
   const stop = openIncs(L).filter((d) => d.kind === 'Bloqueo')
   if (stop.length) R.push({ t: `Resuelve ${plural(stop.length, 'bloqueo abierto', 'bloqueos abiertos')}. El primero: ${stop[0].inc.toLowerCase()}`, ids: [...new Set(stop.map((d) => d.act))] })
   if (obs.length) R.push({ t: `Pide la corrección de ${plural(obs.length, 'entregable observado', 'entregables observados')}.`, ids: obs.map((a) => a.id) })
-  if (risk.length) R.push({ t: `Acelera ${plural(risk.length, 'actividad en riesgo', 'actividades en riesgo')}. La más desviada es “${risk[0].name}”, ${Math.round(gap(risk[0]))} puntos por debajo de lo previsto.`, ids: risk.map((a) => a.id) })
+  if (risk.length) R.push({ t: `Acelera ${plural(risk.length, 'actividad en riesgo', 'actividades en riesgo')}. La primera es “${risk[0].name}”, ${gap(risk[0]) >= S.rules.risk ? `${Math.round(gap(risk[0]))} puntos por debajo de lo previsto` : `que vence el ${fdy(risk[0].en)}`}.`, ids: risk.map((a) => a.id) })
   const quiet = idle(L)
   if (quiet.length) R.push({ t: `Pide avances: ${plural(quiet.length, 'actividad lleva', 'actividades llevan')} ${S.rules.idle} días o más sin actualizarse.`, ids: quiet.map((a) => a.id) })
-  const nd = leaves(L).filter((a) => status(a) === 'nodate')
+  const nd = leaves(L).filter((a) => !a.done && !a.en)
   if (nd.length) R.push({ t: `Pon fecha a ${plural(nd.length, 'actividad', 'actividades')} que el Gantt no programa.`, ids: nd.map((a) => a.id) })
   return R
 }
@@ -101,6 +101,22 @@ export function curve(L, area, exact) {
   for (let d = from; d <= p.en; d = add(d, 1)) if (dow(d) === 1) days.add(d)
   for (const d of [...days].sort()) if (d >= from && d <= p.en) out.push({ d, plan: F.reduce((n, a) => n + expected(a, d), 0) / F.length, real: d === S.day ? F.reduce((n, a) => n + a.prog, 0) / F.length : d < S.day ? real.get(d) ?? null : null })
   return out
+}
+/** Los seis indicadores del plan de trabajo. ok es nulo cuando aún no hay con qué calcular. */
+export function kpis(L) {
+  const F = leaves(L), k = summary(L), due = F.filter((a) => a.en && a.en < S.day), good = due.filter((a) => a.done && lag(a) <= 0)
+  const late = F.filter((a) => status(a) === 'late'), high = late.filter((a) => ['alta', 'critica'].includes(a.prio)).length, lags = F.map(lag).filter((n) => n > 0)
+  const ended = F.filter((a) => a.done || a.prog >= 100), proof = ended.filter((a) => a.out.length && a.out.every((o) => delsOf(a, o.id).length)), full = F.filter((a) => !missing(a).length)
+  const dec = (n, d) => n.toLocaleString('es-PE', { minimumFractionDigits: d, maximumFractionDigits: d }), part = (x, y) => (y ? (100 * x) / y : null)
+  const row = (key, l, v, show, goal, ok, how) => ({ key, l, show: v == null ? 'Sin datos aún' : show(v), goal, ok: v == null ? null : ok(v), how }), pc = (v) => `${Math.floor(v)}%`
+  return [
+    row('time', 'Cumplimiento a tiempo', part(good.length, due.length), pc, '85% o más', (v) => v >= 85, `${good.length} de ${due.length} con plazo vencido`),
+    row('late', 'Actividades vencidas', late.length, String, '0 de prioridad alta', () => !high, `${high} de prioridad alta`),
+    row('lag', 'Días de atraso promedio', lags.length ? lags.reduce((n, x) => n + x, 0) / lags.length : F.length ? 0 : null, (v) => dec(v, 1), '3 o menos', (v) => v <= 3, `${plural(lags.length, 'actividad atrasada', 'actividades atrasadas')}, abiertas o ya cumplidas`),
+    row('pace', 'Avance real frente a esperado', k.plan ? k.real / k.plan : null, (v) => dec(v, 2), '0.95 o más', (v) => v >= 0.95, `${Math.round(k.real)}% real, ${Math.round(k.plan)}% esperado`),
+    row('proof', 'Evidencia completa', part(proof.length, ended.length), pc, '100%', (v) => v >= 100, `${proof.length} de ${ended.length} terminadas`),
+    row('data', 'Calidad de datos', part(full.length, F.length), pc, '95% o más', (v) => v >= 95, `${full.length} de ${F.length} con fecha, responsable y entregable`),
+  ]
 }
 export const pendingOuts = (L) => leaves(L).filter((a) => !a.done && a.st && a.st <= S.day).flatMap((a) => a.out.filter((o) => !outOk(a, o)).map((o) => ({ a, o, d: delsOf(a, o.id)[0] })))
 export { bossOf, kids }

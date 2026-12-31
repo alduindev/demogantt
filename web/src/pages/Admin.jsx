@@ -60,13 +60,15 @@ function Areas() {
 }
 function Rules() {
   const { toast } = useUI(), [f, setF] = useState(() => structuredClone(S.rules)), num = (k, l, h, max = 60) => <Field label={l} hint={h}><input type="number" min="1" max={max} className="field w-28 font-normal" value={f[k]} onChange={(e) => setF({ ...f, [k]: Math.max(1, Math.min(max, +e.target.value || 1)) })} /></Field>
+  const list = (k, l, i) => <Field key={l} label={l}><input type="number" min="1" max="90" className="field w-28 font-normal" value={f[k][i]} onChange={(e) => setF({ ...f, [k]: f[k].map((x, j) => (j === i ? Math.max(1, Math.min(90, +e.target.value || 1)) : x)) })} /></Field>
   return (
     <Panel title="Cuándo avisa la plataforma"><form className="grid max-w-[820px] gap-5 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); toast(setRules(f)) }}>
-      {num('lead', 'Días antes del vencimiento', 'Desde aquí la actividad pasa a “Próximo a vencer”.')}{num('idle', 'Días sin avances', 'Después se avisa al responsable; si continúa, al supervisor.')}
-      {num('risk', 'Puntos de desvío para “En riesgo”', 'Diferencia entre lo planificado y lo real.', 100)}{num('slack', 'Días de holgura para “Crítica”', 'Con esta holgura o menos, un atraso afecta a otras actividades o al evento.')}
-      <fieldset className="grid gap-2 sm:col-span-2"><legend className="mb-1 text-sm font-medium">Escalamiento por días de retraso</legend><div className="flex flex-wrap gap-4">{['Responsable y supervisor', 'Jefatura del área', 'Gerencia'].map((l, i) => <Field key={l} label={l}><input type="number" min="1" max="90" className="field w-28 font-normal" value={f.esc[i]} onChange={(e) => setF({ ...f, esc: f.esc.map((x, j) => (j === i ? +e.target.value || 1 : x)) })} /></Field>)}</div></fieldset>
-      <label className="flex items-center gap-2 text-sm font-medium"><input type="checkbox" className="size-4 accent-(--color-accent)" checked={f.email} onChange={(e) => setF({ ...f, email: e.target.checked })} />Avisar también por correo (simulado)</label>
-      <Field label="Hora del resumen diario"><input type="time" className="field w-32 font-normal" value={f.morning} onChange={(e) => setF({ ...f, morning: e.target.value })} /></Field>
+      {num('lead', 'Días finales sin entregable', 'Si faltan estos días o menos y no se presentó el entregable, pasa a “En riesgo”.')}{num('risk', 'Puntos de desvío para “En riesgo”', 'Diferencia entre el avance esperado y el real.', 100)}
+      <fieldset className="grid gap-2 sm:col-span-2"><legend className="mb-1 text-sm font-medium">Avisos al responsable, en días antes del fin</legend><div className="flex flex-wrap gap-4">{['Primer aviso', 'Segundo aviso', 'Último aviso'].map((l, i) => list('pre', l, i))}</div><p className="text-sm text-mute">También se avisa el día de inicio y, junto con el suplente, el día del vencimiento.</p></fieldset>
+      <fieldset className="grid gap-2 sm:col-span-2"><legend className="mb-1 text-sm font-medium">Escalamiento, en días de atraso</legend><div className="flex flex-wrap items-end gap-4">{['Encargado de la feria', 'Gerencia'].map((l, i) => list('esc', l, i))}{num('high', 'Gerencia, si la prioridad es alta')}</div></fieldset>
+      {num('idle', 'Días sin avances', 'Después se avisa al responsable; si continúa, al supervisor.')}{num('slack', 'Días de holgura para “Crítica”', 'Con esta holgura o menos, un atraso afecta a otras actividades o al evento.')}
+      <label className="flex items-center gap-2 text-sm font-medium"><input type="checkbox" className="size-4 accent-(--color-accent)" checked={f.email} onChange={(e) => setF({ ...f, email: e.target.checked })} />Un correo diario por persona (simulado)</label>
+      <Field label="Hora del correo diario"><input type="time" className="field w-32 font-normal" value={f.morning} onChange={(e) => setF({ ...f, morning: e.target.value })} /></Field>
       <button className="btn btn-main justify-self-start">Guardar reglas</button>
     </form></Panel>
   )

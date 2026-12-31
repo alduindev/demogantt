@@ -19,6 +19,17 @@ Abre http://localhost:5173. `npm test` ejecuta las pruebas, `npm run build` gene
 
 La demostración abre el 25 de agosto de 2027. "Simular en vivo" avanza un día cada 2,5 segundos; Administración, Demostración, la devuelve al inicio.
 
+## Reglas del plan de trabajo
+
+Los valores salen del plan "Agente de seguimiento Tecnosalud 2027" y se cambian en Administración, Reglas de seguimiento.
+
+- **En riesgo:** avance 20 puntos por debajo de lo esperado, 7 días o menos sin presentar el entregable, o un bloqueo abierto.
+- **Vencida:** pasó la fecha fin. Si el entregable ya se presentó, queda "En revisión" hasta que se decida.
+- **Sin datos:** falta fecha, responsable o entregable.
+- **Avisos:** el día de inicio; 7, 3 y 1 días antes; y el día del vencimiento, también al suplente.
+- **Escalamiento:** 1 día de atraso al encargado de la feria y 3 a Gerencia, o 1 si la prioridad es alta.
+- **Indicadores:** cumplimiento a tiempo, vencidas, atraso promedio, avance real frente a esperado, evidencia completa y calidad de datos. Se calculan en `kpis()`. El atraso se mide hasta el día en que se presentó el entregable aprobado.
+
 ## Organización del código
 
 ```

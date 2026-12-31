@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Pencil, Plus, X } from 'lucide-react'
 import { PRIO } from '../lib/model.js'
-import { S, act, askExtension, askUpdate, can, canReg, canSee, delsOf, expected, fixInc, kids, nexts, outOk, paused, project, progress, saveDaily, settleExt, status } from '../lib/engine.js'
+import { S, act, askExtension, askUpdate, can, canReg, canSee, delsOf, expected, fixInc, kids, lag, missing, nexts, outOk, paused, project, progress, riskWhy, saveDaily, settleExt, status } from '../lib/engine.js'
 import { impact, isCritical, slackMap } from '../lib/analysis.js'
 import { diff, fd, fdy, pct, plural } from '../lib/dates.js'
 import { Bar, Chip, Empty, Field, Modal, Pick, Tabs, useUI } from './kit.jsx'
@@ -9,14 +9,14 @@ import { Outs } from './Deliver.jsx'
 
 function situation(a, s) {
   const left = a.en ? diff(S.day, a.en) : 0, need = a.out.filter((o) => !outOk(a, o)).length
-  if (s === 'done') return `Completada el ${fdy(a.done)}, con todos sus entregables aprobados.`
+  if (s === 'done') return `Cumplida el ${fdy(a.done)}, con todos sus entregables aprobados.${lag(a) == null ? '' : lag(a) > 0 ? ` Se entregó con ${plural(lag(a), 'día', 'días')} de atraso.` : ' Se entregó a tiempo.'}`
   if (s === 'rev') return 'Todos los entregables están presentados y esperan revisión.'
   if (s === 'obs') return 'Un entregable fue observado o rechazado. Hay que presentar una versión corregida.'
-  if (s === 'nodate') return 'El Gantt no tiene fechas para esta actividad.'
+  if (s === 'nodate') return `Falta completar: ${missing(a).join(', ')}.`
   if (s === 'pend') return `Empieza el ${fdy(a.st)}.`
   if (s === 'late') return `Venció hace ${plural(-left, 'día', 'días')}. ${need ? `Faltan aprobar ${plural(need, 'entregable', 'entregables')}.` : ''}`
   if (paused(a)) return `En pausa según el Gantt. Se retoma el ${fd(a.bl.find(([i]) => i > S.day)[0])}.`
-  return `${left ? `Quedan ${plural(left, 'día', 'días')}` : 'Vence hoy'}. ${s === 'risk' ? 'Va por debajo de lo previsto o tiene un bloqueo abierto.' : 'Va según lo previsto.'}`
+  return `${left ? `Quedan ${plural(left, 'día', 'días')}` : 'Vence hoy'}. ${s === 'risk' ? { block: 'Tiene un bloqueo abierto.', gap: 'Va muy por debajo de lo previsto.', near: 'Falta presentar todos sus entregables.' }[riskWhy(a)] || 'Una subactividad necesita atención.' : 'Va según lo previsto.'}`
 }
 
 export function DailyForm({ a, onDone }) {
@@ -82,11 +82,13 @@ export default function Detail({ id, tab: first, onClose }) {
           <dl className="grid grid-cols-[120px_minmax(0,1fr)] gap-x-4 gap-y-2">
             {a.desc && <><dt className="text-mute">Descripción</dt><dd>{a.desc}</dd></>}
             <dt className="text-mute">Responsables</dt><dd>{a.own.join(', ') || 'Sin asignar'}</dd>
+            <dt className="text-mute">Suplente</dt><dd>{a.sub || 'Sin suplente'}</dd>
             <dt className="text-mute">Supervisor</dt><dd>{a.sup || 'Sin supervisor'}</dd>
             <dt className="text-mute">Fechas</dt><dd>{a.bl.length ? a.bl.map(([i, f]) => <div key={i}>{fdy(i)} a {fdy(f)}</div>) : 'Sin fecha en el Gantt'}</dd>
             <dt className="text-mute">Prioridad</dt><dd>{PRIO[a.prio]}</dd>
             {sl != null && <><dt className="text-mute">Holgura</dt><dd>{sl > 0 ? `${plural(sl, 'día', 'días')} sin afectar a otras ni al evento` : 'Ninguna'}</dd></>}
             <dt className="text-mute">Último avance</dt><dd>{a.upd ? fdy(a.upd) : 'Ninguno'}</dd>
+            <dt className="text-mute">Alertas enviadas</dt><dd>{a.al || 0}</dd>
           </dl>
           {list('Subactividades', K)}{list('Depende de', a.req.map(act).filter(Boolean))}{list('Habilita', nexts(a))}
           {effect && can('all') && <div className="rounded-lg bg-bg p-4"><label className="flex flex-wrap items-center gap-2 font-medium">Si se retrasa<input type="number" min="1" max="90" className="field w-20" value={n} onChange={(e) => setN(Math.max(1, Math.min(90, +e.target.value || 1)))} />{n === 1 ? 'día' : 'días'}</label>
