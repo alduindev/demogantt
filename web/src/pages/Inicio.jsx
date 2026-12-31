@@ -52,7 +52,7 @@ export default function Inicio() {
 /** Lo que acaba de pasar: crece mientras avanza la simulación. */
 function Recent({ ids }) {
   const L = S.hist.filter((h) => ids.has(h.act)).slice(0, 5)
-  return <Panel title="Lo último que pasó" note={L.length ? fdl(S.day) : null}>{L.length ? <ul className="divide-y divide-line">{L.map((h) => <li key={h.id} className="enter flex items-center gap-3 py-2.5"><Avatar name={h.user} /><span className="min-w-0 flex-1"><span className="block">{h.txt}</span><span className="block text-sm text-mute"><ActLink id={h.act} />. {h.user}, {fd(h.d)}</span></span></li>)}</ul> : <Empty>Aún no hay movimientos. Aparecerán aquí al simular los días.</Empty>}</Panel>
+  return <Panel title="Lo último que pasó" note={L.length ? fdl(S.day) : null}>{L.length ? <ul className="divide-y divide-line">{L.map((h) => <li key={h.id} className="flex items-center gap-3 py-2.5"><Avatar name={h.user} /><span className="min-w-0 flex-1"><span className="block">{h.txt}</span><span className="block text-sm text-mute"><ActLink id={h.act} />. {h.user}, {fd(h.d)}</span></span></li>)}</ul> : <Empty>Aún no hay movimientos. Aparecerán aquí al simular los días.</Empty>}</Panel>
 }
 /** Portada con los colores de la CCL y la cuenta regresiva al evento. */
 function Hero({ p, over, title, children }) {
@@ -70,7 +70,7 @@ function Hero({ p, over, title, children }) {
   )
 }
 /** Cifras del encabezado, en columnas iguales. [número, texto, ícono, color, ruta] */
-const Facts = ({ items }) => <ul className="grid grid-cols-2 gap-3 sm:grid-cols-[repeat(auto-fit,minmax(170px,1fr))]">{items.map(([n, l, Icon, c, to]) => <li key={l} className="max-sm:last:odd:col-span-2"><a href={`#${to}`} className="flex h-full items-center gap-3 rounded-xl border border-transparent bg-surface p-3.5 transition hover:border-accent"><span className="avatar size-10" style={tone(c)}><Icon size={20} aria-hidden /></span><span className="min-w-0"><b className="block text-2xl leading-tight font-semibold tabular-nums">{typeof n === 'number' ? <Num value={n} /> : n}</b><span className="block text-sm leading-snug text-mute">{l}</span></span></a></li>)}</ul>
+const Facts = ({ items }) => <ul className="grid grid-cols-2 gap-3 sm:grid-cols-[repeat(auto-fit,minmax(170px,1fr))]">{items.map(([n, l, Icon, c, to], i) => <li key={l} className="animate-none! max-sm:last:odd:col-span-2"><a href={`#${to}`} style={{ '--d': `${i * 70}ms` }} className="tile flex h-full items-center gap-3 rounded-xl border border-transparent bg-surface p-3.5 hover:border-accent"><span key={n} className="avatar size-10" style={tone(c)}><Icon size={20} aria-hidden /></span><span className="min-w-0"><b className="block text-2xl leading-tight font-semibold tabular-nums">{typeof n === 'number' ? <Num value={n} /> : n}</b><span className="block text-sm leading-snug text-mute">{l}</span></span></a></li>)}</ul>
 /** Inicio del responsable: qué hacer hoy. */
 function Own({ all, u }) {
   const { go } = useUI(), L = all.filter((a) => isMine(a, u)), going = leaves(L).filter((a) => ['pro', 'rev'].includes(status(a))), next = leaves(L).filter((a) => status(a) === 'pend').sort((a, b) => (a.st < b.st ? -1 : 1)), loose = leaves(L).filter((a) => status(a) === 'nodate').sort((a, b) => b.prog - a.prog), k = summary(L), att = attention(L), due = dueWithin(L, 14).filter((a) => !att.includes(a))

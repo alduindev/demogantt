@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { CalendarDays, Check, ChevronDown, Plus, X } from 'lucide-react'
+import { motionOn } from '../lib/motion.js'
 import { STATUS, nrm } from '../lib/model.js'
 import { S, act, expected, progress, status } from '../lib/engine.js'
 import { fd, pct } from '../lib/dates.js'
@@ -8,7 +9,7 @@ import { fd, pct } from '../lib/dates.js'
 export const UI = createContext(null)
 export const useUI = () => useContext(UI)
 export const tone = (s) => ({ '--c': `var(--color-${s})` })
-export const Chip = ({ s, children }) => <span className="chip" style={tone(s)}>{children || STATUS[s]}</span>
+export const Chip = ({ s, children }) => <span key={s} className="chip" style={tone(s)}>{children || STATUS[s]}</span>
 export const Dot = ({ s, className = '' }) => <i className={`inline-block size-2.5 shrink-0 rounded-full bg-(--c) ${className}`} style={tone(s)} />
 const HUES = ['accent', 'done', 'risk', 'rev', 'obs', 'late']
 const initials = (n) => n.split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase()
@@ -19,7 +20,7 @@ export function Num({ value }) {
   const [v, setV] = useState(value), last = useRef(0)
   useEffect(() => {
     const a = last.current, t0 = performance.now(); last.current = value
-    if (a === value || matchMedia('(prefers-reduced-motion: reduce)').matches) return setV(value)
+    if (a === value || !motionOn()) return setV(value)
     let id = requestAnimationFrame(function f(t) { const k = Math.min(1, Math.max(0, (t - t0) / 600)); setV(k < 1 ? Math.round(a + (value - a) * (1 - (1 - k) ** 3)) : value); if (k < 1) id = requestAnimationFrame(f) })
     return () => { cancelAnimationFrame(id); setV(value) }
   }, [value])
@@ -59,7 +60,7 @@ export function Tabs({ value, onChange, items, label }) {
   return (
     <div className="flex flex-wrap gap-1.5" role="group" aria-label={label}>
       {items.map(([k, l, n]) => (
-        <button type="button" key={k} aria-pressed={value === k} onClick={() => onChange(k)} className="min-h-9 rounded-lg border border-line bg-surface px-3 text-sm font-medium transition hover:border-accent active:scale-97 aria-pressed:border-navy aria-pressed:bg-navy aria-pressed:text-white">
+        <button type="button" key={k} aria-pressed={value === k} onClick={() => onChange(k)} className="min-h-9 rounded-lg border border-line bg-surface px-3 text-sm font-medium transition-[scale,background-color,border-color] duration-300 ease-(--spring) hover:border-accent active:scale-92 aria-pressed:border-navy aria-pressed:bg-navy aria-pressed:text-white">
           {l}{n != null && <span className="ml-1.5 tabular-nums opacity-75">{n}</span>}
         </button>
       ))}

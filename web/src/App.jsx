@@ -58,9 +58,9 @@ export default function App() {
             <div><img src={logo} alt="Cámara de Comercio de Lima" width="800" height="182" className="h-auto w-[168px]" /><span className="mt-2.5 block text-[15px] font-semibold text-gold" style={{ fontStretch: '115%' }}>Smart Events</span></div>
             <button className="grid size-10 place-items-center lg:hidden" aria-label="Cerrar menú" onClick={() => setMenu(false)}><X size={20} /></button>
           </div>
-          <nav className="grid gap-0.5 px-3 pb-4" aria-label="Secciones">
-            {nav.map(([k, l, Icon]) => (
-              <a key={k} href={`#${k}`} aria-current={cur[0] === k ? 'page' : undefined} className="flex min-h-10 items-center gap-3 rounded-lg px-3 text-[15px] text-white/90 transition-colors hover:bg-white/10 aria-[current=page]:[&>svg]:text-gold aria-[current=page]:bg-white/12 aria-[current=page]:font-semibold aria-[current=page]:text-white aria-[current=page]:shadow-[inset_4px_0_0_var(--color-gold)]">
+          <nav className="nav grid gap-0.5 px-3 pb-4" aria-label="Secciones">
+            {nav.map(([k, l, Icon], i) => (
+              <a key={k} style={{ animationDelay: `${i * 35}ms` }} href={`#${k}`} aria-current={cur[0] === k ? 'page' : undefined} className="flex min-h-10 items-center gap-3 rounded-lg px-3 text-[15px] text-white/90 transition-colors hover:bg-white/10 aria-[current=page]:[&>svg]:text-gold aria-[current=page]:bg-white/12 aria-[current=page]:font-semibold aria-[current=page]:text-white aria-[current=page]:shadow-[inset_4px_0_0_var(--color-gold)]">
                 <Icon size={18} aria-hidden />{l}
                 {k === 'alertas' && unread > 0 && <span key={unread} className="pop ml-auto rounded-md bg-gold px-1.5 text-sm font-semibold text-navy tabular-nums">{unread > 99 ? '99+' : unread}</span>}
               </a>
@@ -82,7 +82,7 @@ export default function App() {
             <p className="ml-auto text-sm font-medium first-letter:uppercase">{fdl(S.day)}</p>
           </header>
           {storageFull && <p role="alert" className="bg-gold px-4 py-2 text-sm font-medium text-navy sm:px-6">El navegador no tiene espacio para guardar más. Lo último que hiciste se perderá al cerrar la página.</p>}
-          <main className="mx-auto max-w-[1400px] p-4 pb-24 sm:p-6 sm:pb-24"><div key={`${hash}-${u.id}-${S.cur}`} className="enter"><Current arg={arg} /></div></main>
+          <main className="mx-auto max-w-[1400px] p-4 pb-24 sm:p-6 sm:pb-24"><div key={`${hash}-${u.id}-${S.cur}`} className="screen"><Current arg={arg} /></div></main>
         </div>
       </div>
       <Simulator live={live} setLive={setLive} toast={ui.toast} confirm={ui.confirm} />
@@ -110,14 +110,14 @@ function Login() {
           <h1 className="max-w-[17ch] text-4xl leading-[1.08] font-bold text-balance sm:text-[46px]" style={{ fontStretch: '118%' }}>Organiza cada evento de principio a fin</h1>
           <p className="mt-5 max-w-[46ch] text-lg text-white/80">La plataforma de la Cámara de Comercio de Lima para planificar sus ferias y eventos, y coordinar a los equipos que los hacen posibles.</p>
         </div>
-        <ul className="grid gap-5">{ABOUT.map(([Icon, t, d], i) => <li key={t} className="enter flex items-start gap-4" style={{ animationDelay: `${150 + i * 120}ms` }}><span className="grid size-11 shrink-0 place-items-center rounded-full bg-gold text-navy"><Icon size={21} aria-hidden /></span><span className="max-w-[44ch]"><b className="block font-semibold">{t}</b><span className="text-white/80">{d}</span></span></li>)}</ul>
+        <ul className="grid gap-5">{ABOUT.map(([Icon, t, d], i) => <li key={t} className="enter flex items-start gap-4" style={{ '--d': `${150 + i * 120}ms` }}><span className="grid size-11 shrink-0 place-items-center rounded-full bg-gold text-navy"><Icon size={21} aria-hidden /></span><span className="max-w-[44ch]"><b className="block font-semibold">{t}</b><span className="text-white/80">{d}</span></span></li>)}</ul>
       </section>
       <section className="flex flex-col justify-center p-6 sm:p-10 lg:px-14 lg:py-6">
         <h2 className="text-2xl font-bold">Elige un perfil</h2>
         <p className="mt-1 mb-4 text-mute">Versión de demostración: no pide contraseña.</p>
         <ul className="grid max-w-[640px] gap-1.5">
-          {main.map((u) => (
-            <li key={u.id}><button onClick={() => login(u.id)} className="grid w-full grid-cols-[40px_1fr] items-center gap-4 rounded-lg border border-line bg-surface px-4 py-2 text-left transition hover:border-accent active:scale-99">
+          {main.map((u, i) => (
+            <li key={u.id} className="enter" style={{ '--d': `${i * 50}ms` }}><button onClick={() => login(u.id)} className="grid w-full grid-cols-[40px_1fr] items-center gap-4 rounded-lg border border-line bg-surface px-4 py-2 text-left transition hover:border-accent active:scale-99">
               <Avatar name={u.name} className="size-10" />
               <span><b className="font-semibold">{u.name}</b><span className="block text-sm text-mute">{ROLES[u.role].l}{u.role !== 'res' && u.area ? `, área ${u.area}` : ''}. {ROLES[u.role].d}</span></span>
             </button></li>

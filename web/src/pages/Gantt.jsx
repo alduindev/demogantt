@@ -76,7 +76,7 @@ export default function Gantt({ arg }) {
                 <defs><marker id="fl" viewBox="0 0 6 6" refX="5" refY="3" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L6 3L0 6Z" fill="var(--color-ink)" fillOpacity=".6" /></marker></defs>
               </svg>
             </div>
-            {rows.map((r) => {
+            {rows.map((r, row) => {
               if (r.group) return (
                 <div key={r.k} className="flex h-9 border-b border-line bg-bg/70"><button aria-expanded={r.isOpen} onClick={() => setTog({ ...tog, [r.k]: !r.isOpen })} className="sticky left-0 z-[4] flex w-(--g) shrink-0 items-center gap-1.5 bg-bg px-2 text-left hover:bg-line/50"><ChevronRight size={16} className={`shrink-0 transition-transform ${r.isOpen ? 'rotate-90' : ''}`} /><b className="truncate font-semibold">{r.group}</b><span className="ml-auto shrink-0 text-sm text-mute tabular-nums">{r.c.c.done}/{r.c.n}</span>{r.c.c.late > 0 && <Dot s="late" />}</button></div>
               )
@@ -89,7 +89,7 @@ export default function Gantt({ arg }) {
                     {a.bl.map(([i, e]) => {
                       const n = diff(i, e) + 1, fill = Math.max(0, Math.min(n, left)), mk = plan > 0 && plan <= n ? plan : null
                       left -= n; plan -= n
-                      return <span key={i} className={`absolute z-[1] bg-[color-mix(in_oklab,var(--c)_30%,var(--color-surface))] ${K ? 'top-3.5 h-2 rounded-full' : 'top-2.5 h-4 rounded-sm'} ${hot ? 'outline-2 outline-late' : ''}`} style={{ ...tone(s), left: x(i), width: Math.max(4, n * px) }}><i className="block h-full rounded-[inherit] bg-(--c)" style={{ width: `${(100 * fill) / n}%` }} />{mk != null && !K && <i className="absolute -inset-y-0.5 w-0.5 bg-ink" style={{ left: `${(100 * mk) / n}%` }} />}</span>
+                      return <span key={i} className={`grow absolute z-[1] bg-[color-mix(in_oklab,var(--c)_30%,var(--color-surface))] ${K ? 'top-3.5 h-2 rounded-full' : 'top-2.5 h-4 rounded-sm'} ${hot ? 'outline-2 outline-late' : ''}`} style={{ ...tone(s), left: x(i), width: Math.max(4, n * px), '--d': `${Math.min(row, 24) * 25}ms` }}><i className="block h-full rounded-[inherit] bg-(--c) transition-[width] duration-700" style={{ width: `${(100 * fill) / n}%` }} />{mk != null && !K && <i className="absolute -inset-y-0.5 w-0.5 bg-ink" style={{ left: `${(100 * mk) / n}%` }} />}</span>
                     })}
                     {!a.st && <span className="sticky left-[calc(var(--g)+8px)] inline-block py-1.5 text-sm text-mute">Sin fecha en el Gantt</span>}
                   </span>

@@ -3,6 +3,7 @@ import { GripHorizontal, Maximize2, Minus, Pause, Play, RotateCcw } from 'lucide
 import { S, advance, atZero, lastDay, me, reset } from '../lib/engine.js'
 import { START } from '../lib/model.js'
 import { diff, fdl, fdy } from '../lib/dates.js'
+import { motionOn, setMotion } from '../lib/motion.js'
 import { Tabs } from './kit.jsx'
 
 const KEY = 'ccl-se-sim', SPEED = { lenta: 2000, normal: 1000, rapida: 350 }, GAP = 8
@@ -10,7 +11,7 @@ const saved = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {} }
 
 /** Ventana flotante de la demostración: está fuera del sistema, se mueve y se minimiza. */
 export default function Simulator({ live, setLive, toast, confirm }) {
-  const [v, setV] = useState(() => ({ r: 20, b: 20, min: innerWidth < 640, speed: 'normal', ...saved() })), box = useRef(null), from = useRef(null)
+  const [v, setV] = useState(() => ({ r: 20, b: 20, min: innerWidth < 640, speed: 'normal', ...saved() })), [anim, setAnim] = useState(motionOn), box = useRef(null), from = useRef(null)
   const put = (p) => setV((x) => ({ ...x, ...p })), end = lastDay(), over = S.day >= end
   // La posición se mide desde abajo a la derecha y nunca sale de la pantalla.
   const fit = (r, b) => { const e = box.current, W = document.documentElement.clientWidth; return { r: Math.max(GAP, Math.min(r, W - e.offsetWidth - GAP)), b: Math.max(GAP, Math.min(b, innerHeight - e.offsetHeight - GAP)) } }
@@ -32,7 +33,7 @@ export default function Simulator({ live, setLive, toast, confirm }) {
   }
   const play = () => setLive(!live), PlayIcon = live ? Pause : Play, icon = 'grid size-9 shrink-0 place-items-center rounded-lg hover:bg-white/15'
   return (
-    <aside ref={box} aria-label="Simulador de la demostración" className="fixed z-[15] overflow-hidden rounded-xl border border-navy bg-surface shadow-[0_14px_40px_rgb(9_36_66/.3)]" style={{ right: v.r, bottom: v.b }}>
+    <aside ref={box} aria-label="Simulador de la demostración" className={`${v.min ? 'bump-a' : 'bump-b'} fixed z-[15] overflow-hidden rounded-xl border border-navy bg-surface shadow-[0_14px_40px_rgb(9_36_66/.3)]`} style={{ right: v.r, bottom: v.b }}>
       <div {...drag} className="flex cursor-grab touch-none items-center gap-2 bg-navy py-1.5 pr-1.5 pl-3 text-white select-none active:cursor-grabbing">
         {live ? <i className="live size-2.5 shrink-0 rounded-full bg-gold" /> : <GripHorizontal size={16} aria-hidden className="shrink-0 text-white/60" />}
         <span className="mr-auto pr-2 text-sm font-semibold tabular-nums">{v.min ? fdy(S.day) : 'Simulador'}</span>
@@ -47,6 +48,7 @@ export default function Simulator({ live, setLive, toast, confirm }) {
         <button className={`btn ${live ? '' : 'btn-main'}`} disabled={over && !live} onClick={play}><PlayIcon size={16} /> {live ? 'Pausar' : over ? 'Proyecto terminado' : 'Simular en vivo'}</button>
         <div className="grid grid-cols-3 gap-1.5">{[[1, '+1 día'], [7, '+7 días'], [30, '+30 días']].map(([n, l]) => <button key={n} className="btn min-h-9 px-1" onClick={() => advance(n)}>{l}</button>)}</div>
         <div className="flex items-center justify-between gap-2"><span className="text-mute">Velocidad</span><Tabs label="Velocidad" value={v.speed} onChange={(speed) => put({ speed })} items={[['lenta', '½×'], ['normal', '1×'], ['rapida', '3×']]} /></div>
+        <label className="flex items-center justify-between gap-2"><span className="text-mute">Animaciones</span><input type="checkbox" role="switch" className="switch" checked={anim} onChange={(e) => { setMotion(e.target.checked); setAnim(e.target.checked) }} /></label>
         {!atZero() && <button className="link flex items-center gap-1.5 text-accent" onClick={() => confirm('Se borrarán todos tus cambios en este navegador. No se puede deshacer.', 'Empezar en 0', () => { setLive(false); reset(); toast('La demostración empieza en 0.') })}><RotateCcw size={14} aria-hidden /> Empezar en 0</button>}
       </div>}
     </aside>

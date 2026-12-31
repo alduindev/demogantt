@@ -40,7 +40,7 @@ export function SCurve({ data, event }) {
         <path d={line('plan')} fill="none" stroke="var(--color-mute)" strokeWidth="2" strokeDasharray="6 4" />
         {R.length > 1 && <path d={`${line('real')}L${x(R.at(-1).d)} ${y(0)}L${x(R[0].d)} ${y(0)}Z`} fill="var(--color-accent)" opacity=".1" />}
         <path d={line('real')} pathLength="1" className="draw" fill="none" stroke="var(--color-accent)" strokeWidth="3" strokeLinejoin="round" />
-        <circle cx={x(cur.d)} cy={y(cur.plan)} r="4" fill="var(--color-mute)" />{cur.real != null && <circle cx={x(cur.d)} cy={y(cur.real)} r="5" fill="var(--color-accent)" />}
+        <circle cx={x(cur.d)} cy={y(cur.plan)} r="4" fill="var(--color-mute)" className="popin" style={{ '--d': '.7s' }} />{cur.real != null && <circle cx={x(cur.d)} cy={y(cur.real)} r="6" fill="var(--color-accent)" className="popin" style={{ '--d': '.8s' }} />}
       </svg>
     </figure>
   )
