@@ -1,0 +1,6 @@
+node_modules/
+web/dist/
+.claude/
+.qodo/
+__pycache__/
+*.xlsx

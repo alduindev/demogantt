@@ -1,0 +1,47 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/archivo/wdth.css';
+
+@theme static {
+  --font-sans: 'Archivo Variable', system-ui, sans-serif;
+  --color-bg: light-dark(#eff4f9, #071525);
+  --color-surface: light-dark(#ffffff, #0f2238);
+  --color-line: light-dark(#d3deea, #263d58);
+  --color-ink: light-dark(#092442, #e6eef7);
+  --color-mute: light-dark(#4a607a, #9fb3c9);
+  /* Colores de la CCL, tomados de camaralima.org.pe */
+  --color-navy: light-dark(#092442, #040d18);
+  --color-gold: #ffc325;
+  --color-accent: light-dark(#0074c5, #55aeee);
+  --color-onaccent: light-dark(#ffffff, #071525);
+  /* Estados: estos colores no se usan para nada más. */
+  --color-done: light-dark(#2b8a5b, #4fb985);
+  --color-pro: light-dark(#4a9fdc, #6db8ee);
+  --color-risk: light-dark(#d98300, #f0a63a);
+  --color-late: light-dark(#c8372d, #f0766c);
+  --color-rev: light-dark(#7657b8, #a78ae0);
+  --color-apr: light-dark(#a8397a, #dd7db3);
+  --color-pend: light-dark(#a8b7c7, #5a7089);
+  --color-nodate: light-dark(#a8b7c7, #5a7089);
+}
+
+@layer base {
+  :root { color-scheme: light dark; }
+  body { @apply bg-bg text-ink font-sans text-[15px] leading-normal; }
+  h1, h2 { font-stretch: 108%; }
+  button:not(:disabled), select, summary { cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+}
+
+@layer components {
+  .panel { @apply bg-surface rounded-xl p-4 sm:p-5; }
+  .chip {
+    @apply inline-flex items-center rounded-md px-2 py-0.5 text-[13px] font-medium whitespace-nowrap;
+    background: color-mix(in oklab, var(--c) 15%, transparent);
+    color: color-mix(in oklab, var(--c) 60%, var(--color-ink));
+  }
+  .btn { @apply inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border border-line bg-surface px-3.5 text-sm font-semibold hover:border-accent disabled:opacity-50; }
+  .btn-main { @apply border-accent bg-accent text-onaccent hover:brightness-110; }
+  .field { @apply min-h-10 rounded-lg border border-line bg-surface px-3 text-sm; }
+  .link { @apply text-left font-medium underline-offset-2 hover:underline; }
+}

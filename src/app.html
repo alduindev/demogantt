@@ -1,0 +1,663 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CCL Smart Events</title>
+<meta name="claude:search" content="Plataforma de gestión de ferias 2027 con ingreso por perfiles (gerencia, coordinación, responsables, áreas y administración), panel ejecutivo, cronograma Gantt interactivo, carga y validación de entregables, asistente de análisis, seis agentes especializados, reportes y alertas simuladas por correo y chat. Incluye un simulador de días que actualiza todos los módulos. Parecida a un sistema de gestión de proyectos o PMO con menú lateral azul corporativo.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0d131b);--panel:light-dark(#f5f7fa,#141c27);--card:light-dark(#ffffff,#111924);
+--line:light-dark(#e2e6ec,#233043);--ink:light-dark(#122033,#e6ecf3);--mute:light-dark(#5a6779,#97a5b7);
+--side:light-dark(#0b2a55,#081d3b);--side2:light-dark(#123a70,#0f2c55);--sink:#d9e4f4;
+--acc:#0e9f9a;--ok:#1e9e5a;--pro:#2f6fd6;--risk:#e07b1a;--late:#d64045;--rev:#7a5bd2;--apr:#c2417f;--pend:#97a2b2}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15.5px/1.5 "Plus Jakarta Sans",system-ui,sans-serif;overflow-x:clip}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.app{display:grid;grid-template-columns:240px minmax(0,1fr);min-height:100%}
+aside{background:var(--side);color:var(--sink);display:flex;flex-direction:column;position:sticky;top:0;height:100vh;height:100dvh;overflow-y:auto}
+.brand{padding:22px 20px 14px}
+.brand b{display:block;font-size:19px;font-weight:800;color:#fff;line-height:1.1}
+.brand span{font-size:13px;opacity:.75}
+nav{display:flex;flex-direction:column;gap:2px;padding:6px 10px}
+nav a{display:flex;align-items:center;gap:11px;padding:9px 12px;border-radius:9px;color:var(--sink);text-decoration:none;font-size:14.5px;min-height:40px}
+nav a:hover{background:rgba(255,255,255,.07)}
+nav a.on{background:var(--side2);color:#fff;font-weight:600}
+nav a svg{flex:none;opacity:.85}
+nav a em{margin-left:auto;font-style:normal;background:var(--late);color:#fff;border-radius:99px;font-size:12px;padding:0 7px;line-height:20px}
+.who{margin-top:auto;border-top:1px solid rgba(255,255,255,.12);padding:14px 20px;display:flex;gap:10px;align-items:center;font-size:13.5px}
+.who i{width:34px;height:34px;border-radius:50%;background:var(--acc);display:grid;place-items:center;color:#fff;font-style:normal;font-weight:700}
+main{display:flex;flex-direction:column;min-height:100vh}
+.top{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:10px clamp(16px,3vw,32px)}
+.crumb{font-size:13.5px;color:var(--mute);margin-right:auto}
+.crumb b{color:var(--ink);font-weight:600}
+.seg{display:flex;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:3px}
+.seg button{border:0;background:none;padding:6px 12px;border-radius:7px;font-size:13.5px;min-height:34px}
+.seg button.on{background:var(--card);box-shadow:0 1px 3px rgba(0,0,0,.12);font-weight:700}
+.sim{display:flex;align-items:center;gap:6px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:3px 3px 3px 12px;font-size:13.5px}
+.sim b{white-space:nowrap}
+.btn{border:1px solid var(--line);background:var(--card);border-radius:9px;padding:8px 14px;min-height:38px;font-size:14px;font-weight:600}
+.btn:hover{border-color:var(--acc)}
+.btn.p{background:var(--acc);border-color:var(--acc);color:#fff}
+.btn.s{padding:5px 10px;min-height:32px;font-size:13px}
+.bell{position:relative;border:0;background:none;width:40px;height:40px;border-radius:9px;display:grid;place-items:center}
+.bell:hover{background:var(--panel)}
+.bell em{position:absolute;top:3px;right:2px;background:var(--late);color:#fff;font-style:normal;font-size:11px;border-radius:99px;padding:0 5px;line-height:17px}
+.menu{display:none;border:0;background:none;width:40px;height:40px}
+#view{padding:clamp(16px,3vw,32px);flex:1;max-width:1320px;width:100%}
+h1{font-size:clamp(26px,3vw,34px);line-height:1.08;margin:0 0 4px;font-weight:800;letter-spacing:-.01em}
+h2{font-size:17px;margin:0 0 12px;font-weight:700}
+h3{font-size:15px;margin:0 0 6px}
+.sub{color:var(--mute);margin:0 0 22px}
+.grid{display:grid;gap:16px}
+.k4{grid-template-columns:repeat(4,minmax(0,1fr))}
+.c2{grid-template-columns:minmax(0,1.35fr) minmax(0,1fr)}
+.c3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.half{grid-template-columns:repeat(2,minmax(0,1fr))}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px}
+.card.f{background:var(--panel);border-color:transparent}
+.kpi small{display:block;color:var(--mute);font-size:13.5px}
+.kpi b{display:block;font-size:clamp(28px,3vw,38px);font-weight:800;line-height:1.1;margin-top:4px}
+.kpi span{font-size:13px;color:var(--mute)}
+.bar{height:8px;background:light-dark(#e8ecf1,#223044);border-radius:99px;overflow:hidden}
+.bar i{display:block;height:100%;border-radius:99px;background:var(--acc)}
+.stack{display:flex;height:14px;border-radius:99px;overflow:hidden;background:var(--line)}
+.stack i{display:block;height:100%}
+.leg{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13.5px;margin-top:10px;color:var(--mute)}
+.leg span::before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;background:var(--c)}
+.row{display:flex;align-items:center;gap:10px}
+.rowb{display:flex;justify-content:space-between;align-items:baseline;gap:10px;font-size:14px;margin:12px 0 5px}
+.rowb b{font-weight:700}
+.fair{display:block;width:100%;text-align:left;border:1px solid var(--line);background:var(--card);border-radius:12px;padding:14px 16px;margin-bottom:10px}
+.fair:hover{border-color:var(--acc)}
+.fair .row b{font-size:16px;letter-spacing:.02em}
+.fair p{margin:6px 0 8px;font-size:13.5px;color:var(--mute)}
+.chip{display:inline-block;font-size:12.5px;font-weight:600;border-radius:99px;padding:2px 9px;white-space:nowrap;background:color-mix(in srgb,var(--c) 14%,transparent);color:var(--c)}
+.c-done{--c:var(--ok)}.c-pro{--c:var(--pro)}.c-risk{--c:var(--risk)}.c-late{--c:var(--late)}.c-rev{--c:var(--rev)}.c-pend{--c:var(--pend)}.c-nodate{--c:var(--pend)}.c-obs{--c:var(--late)}.c-ok{--c:var(--ok)}.c-ana{--c:var(--pro)}.c-apr{--c:var(--apr)}
+.flow{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 0;padding:0;list-style:none}
+.flow li{font-size:12.5px;padding:5px 10px;border-radius:99px;background:var(--panel);color:var(--mute)}
+.flow li.d{background:color-mix(in srgb,var(--ok) 15%,transparent);color:var(--ok)}
+.flow li.c{background:var(--acc);color:#fff;font-weight:700}
+.flow li.x{background:color-mix(in srgb,var(--late) 15%,transparent);color:var(--late)}
+.pipe{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+.pipe div{background:var(--panel);border-radius:10px;padding:10px;text-align:center;font-size:13px;color:var(--mute)}
+.pipe b{display:block;font-size:24px;color:var(--ink)}
+.cyc{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-areas:". p ." "o c e" "m c v" ". k .";gap:12px;align-items:center;max-width:620px;margin:0 auto}
+.cyc div{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px;text-align:center;font-size:13px;color:var(--mute)}
+.cyc div b{display:block;color:var(--ink);font-size:15px}
+.cyc div strong{display:block;font-size:20px;color:var(--acc)}
+.cyc .core{grid-area:c;aspect-ratio:1;border-radius:50%;background:var(--side);color:#fff;display:grid;place-content:center;border:0;max-width:200px;justify-self:center;width:100%}
+.cyc .core b{color:#fff;font-size:18px}
+.radios{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.radios label{display:flex;gap:7px;align-items:center;border:1px solid var(--line);border-radius:99px;padding:6px 12px;font-size:14px;cursor:pointer;min-height:38px}
+.radios input{accent-color:var(--acc)}
+.mx{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px 16px;margin-top:14px;font-size:14px}
+.mx span{display:block;font-size:12.5px;color:var(--mute)}
+.list{list-style:none;margin:0;padding:0}
+.list li{border-top:1px solid var(--line);padding:10px 0;display:flex;gap:10px;align-items:flex-start}
+.list li:first-child{border-top:0}
+.list .t{flex:1}
+.list .t small{display:block;color:var(--mute);font-size:13px}
+.lk{background:none;border:0;padding:0;text-align:left;font-weight:600;color:inherit}
+.lk:hover{color:var(--acc)}
+.ask{display:block;width:100%;text-align:center;border:1px solid var(--line);background:var(--card);border-radius:99px;padding:9px 14px;margin-top:8px;font-size:14px;min-height:42px}
+.ask:hover{border-color:var(--acc);color:var(--acc)}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--c);flex:none;margin-top:7px}
+.tools{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:16px}
+.tools input,.tools select,.fld input,.fld select,.fld textarea{border:1px solid var(--line);background:var(--card);border-radius:9px;padding:8px 11px;min-height:40px;font-size:16px}
+.tools input[type=search]{flex:1;min-width:180px}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th{text-align:left;font-size:13px;color:var(--mute);font-weight:600;padding:8px 10px;border-bottom:1px solid var(--line)}
+td{padding:10px;border-bottom:1px solid var(--line);vertical-align:top}
+.scroll{overflow-x:auto}
+/* gantt */
+.gantt{min-width:900px;font-size:13.5px}
+.gh,.gr{display:grid;grid-template-columns:300px 1fr}
+.gh{position:sticky;top:0;background:var(--bg);z-index:2;border-bottom:1px solid var(--line)}
+.months{display:grid;grid-template-columns:repeat(12,1fr)}
+.months span{font-size:12.5px;color:var(--mute);padding:8px 0 8px 6px;border-left:1px solid var(--line)}
+.gs{display:flex;align-items:center;gap:8px;width:100%;border:0;background:var(--panel);padding:9px 10px;font-weight:700;text-align:left;border-top:1px solid var(--line)}
+.gs small{font-weight:500;color:var(--mute)}
+.gs .bar{width:90px;margin-left:auto;flex:none}
+.gr{border-top:1px solid var(--line);cursor:pointer}
+.gr:hover{background:var(--panel)}
+.gn{padding:7px 10px;display:flex;gap:8px;align-items:center}
+.gn span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
+.gn small{color:var(--mute);font-size:12.5px;flex:none}
+.gt{position:relative;background:repeating-linear-gradient(90deg,transparent 0 calc(100%/12 - 1px),var(--line) calc(100%/12 - 1px) calc(100%/12))}
+.gb{position:absolute;top:9px;height:16px;border-radius:5px;background:color-mix(in srgb,var(--c) 28%,transparent);overflow:hidden;min-width:6px}
+.gb i{display:block;height:100%;background:var(--c)}
+.now{position:absolute;top:0;bottom:0;width:2px;background:var(--late);z-index:1}
+/* drawer */
+.ov{position:fixed;inset:0;background:rgba(5,15,30,.45);z-index:20;display:none}
+.ov.on{display:block}
+.drawer{position:fixed;top:0;right:0;bottom:0;width:min(460px,100%);background:var(--bg);z-index:21;transform:translateX(105%);transition:transform .2s;overflow-y:auto;padding:22px;border-left:1px solid var(--line)}
+.drawer.on{transform:none}
+@media (prefers-reduced-motion:reduce){.drawer{transition:none}}
+.x{float:right;border:0;background:var(--panel);width:38px;height:38px;border-radius:9px;font-size:20px}
+.fld{display:grid;gap:6px;margin:12px 0}
+.fld label{font-size:13.5px;color:var(--mute);font-weight:600}
+input[type=range]{width:100%;accent-color:var(--acc);min-height:30px}
+.drop{display:grid;place-items:center;text-align:center;border:2px dashed var(--line);border-radius:14px;padding:28px 16px;cursor:pointer;background:var(--panel)}
+.drop.on,.drop:hover{border-color:var(--acc)}
+.drop b{font-size:16px}
+.drop input{position:absolute;width:1px;height:1px;opacity:0}
+.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:11px 18px;border-radius:10px;font-size:14px;z-index:30;display:none;max-width:90vw}
+.toast.on{display:block}
+.chat{display:flex;flex-direction:column;gap:14px;max-height:62vh;overflow-y:auto;padding:4px}
+.msg{max-width:88%;padding:12px 15px;border-radius:14px;font-size:14.5px}
+.msg.u{align-self:flex-end;background:var(--acc);color:#fff;border-bottom-right-radius:4px}
+.msg.a{align-self:flex-start;background:var(--panel);border-bottom-left-radius:4px}
+.msg ul{margin:6px 0;padding-left:18px}
+.msg p{margin:0 0 6px}
+.msg small{color:var(--mute)}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips button{border:1px solid var(--line);background:var(--card);border-radius:99px;padding:7px 13px;font-size:13.5px;min-height:38px}
+.chips button:hover,.chips button.on{border-color:var(--acc);color:var(--acc)}
+.form{display:flex;gap:8px;margin-top:14px}
+.form input{flex:1;border:1px solid var(--line);background:var(--card);border-radius:10px;padding:10px 13px;font-size:16px;min-height:44px}
+.agent .row{justify-content:space-between}
+.agent ul{margin:10px 0 12px;padding-left:18px;font-size:14px}
+.ico{width:38px;height:38px;border-radius:10px;display:grid;place-items:center;background:color-mix(in srgb,var(--acc) 14%,transparent);color:var(--acc);flex:none}
+.mail{border-top:1px solid var(--line)}
+.mail>button{display:grid;grid-template-columns:auto 1fr auto;gap:12px;width:100%;text-align:left;border:0;background:none;padding:12px 6px;align-items:start}
+.mail>button:hover{background:var(--panel)}
+.mail .u b{font-weight:800}
+.mail .body{padding:4px 6px 16px 50px;font-size:14px;white-space:pre-line;color:var(--mute)}
+.av{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:13px;color:#fff;background:var(--c,var(--pro))}
+.rep h3{margin-top:16px}
+.rep p{margin:4px 0}
+.tag{font-size:12.5px;color:var(--mute)}
+.note{font-size:13px;color:var(--mute);margin-top:14px}
+.big{font-size:40px;font-weight:800;line-height:1}
+.tl{border-left:2px solid var(--line);margin-left:8px;padding-left:18px}
+.tl .d{position:relative;margin-bottom:20px}
+.tl .d::before{content:"";position:absolute;left:-25px;top:5px;width:12px;height:12px;border-radius:50%;background:var(--acc);border:2px solid var(--bg)}
+.sched{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px}
+.sched div{background:var(--panel);border-radius:10px;padding:10px 12px;font-size:13.5px}
+.sched b{display:block;font-size:17px}
+[hidden]{display:none!important}
+.login{min-height:100vh;min-height:100dvh;display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr)}
+.lside{background:var(--side);color:#fff;padding:clamp(28px,6vw,72px);display:flex;flex-direction:column;justify-content:center;gap:18px}
+.lbrand{font-size:18px;font-weight:800;opacity:.9}
+.lside h1{font-size:clamp(34px,4.4vw,52px);color:#fff;margin:0}
+.lside p{color:var(--sink);max-width:46ch;margin:0;font-size:17px}
+.lgantt{display:grid;gap:10px;padding:22px;border-radius:16px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);background-image:repeating-linear-gradient(90deg,transparent 0 calc(12.5% - 1px),rgba(255,255,255,.08) calc(12.5% - 1px) 12.5%)}
+.lgantt i{display:block;height:14px;border-radius:5px}
+.lstats{display:flex;flex-wrap:wrap;gap:8px 22px;color:var(--sink);font-size:14px}
+.lstats b{color:#fff;font-size:20px}
+.lmain{padding:clamp(28px,6vw,72px);display:flex;flex-direction:column;justify-content:center;max-width:600px;width:100%}
+.acct{display:flex;gap:12px;align-items:center;width:100%;text-align:left;border:1px solid var(--line);background:var(--card);border-radius:12px;padding:12px 14px;margin-bottom:8px}
+.acct:hover{border-color:var(--acc)}
+.who button{margin-left:auto;border:1px solid rgba(255,255,255,.25);background:none;color:var(--sink);border-radius:8px;padding:6px 9px;font-size:12.5px;min-height:34px}
+.ro{font-size:13.5px;color:var(--mute);background:var(--panel);border-radius:10px;padding:10px 12px;margin-top:14px}
+@media(max-width:800px){.login{grid-template-columns:1fr}}
+@media(max-width:1100px){.k4{grid-template-columns:repeat(2,minmax(0,1fr))}.c3{grid-template-columns:repeat(2,minmax(0,1fr))}.sched{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:900px){.app{grid-template-columns:1fr}aside{position:fixed;left:0;top:0;bottom:0;width:260px;z-index:25;transform:translateX(-100%);transition:transform .2s}aside.on{transform:none}.menu{display:grid;place-items:center}.c2,.half{grid-template-columns:1fr}}
+@media(max-width:600px){.c3{grid-template-columns:1fr}.sched{grid-template-columns:repeat(2,minmax(0,1fr))}.crumb{width:100%;order:-1}table{font-size:13px}.stack2 thead{display:none}.stack2 tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack2 td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7.5em}.stack2 td::before{content:attr(data-l);float:inline-start;width:7em;margin-inline-start:-7.5em;color:var(--mute)}}
+</style>
+</head>
+<body>
+<div id="login" hidden></div>
+<div class="app" id="app">
+<aside id="side">
+ <div class="brand"><b>CCL Smart Events</b><span>Gestión de ferias 2027</span></div>
+ <nav id="nav"></nav>
+ <div class="who" id="who"></div>
+</aside>
+<main>
+ <div class="top">
+  <button class="menu" id="menu" aria-label="Abrir menú"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
+  <div class="crumb" id="crumb">Inicio</div>
+  <div class="seg" id="fairs"></div>
+  <div class="sim"><span>Día</span> <b id="simday"></b><button class="btn s p" data-a="step" data-n="1">+1 día</button><button class="btn s" data-a="step" data-n="7">+7 días</button></div>
+  <button class="bell" data-go="notificaciones" aria-label="Notificaciones"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 8 3 8H3s3-1 3-8M10 20a2 2 0 0 0 4 0"/></svg><em id="bellc" hidden></em></button>
+ </div>
+ <div id="view"><p>Cargando la plataforma…</p></div>
+</main>
+</div>
+<div class="ov" id="ov"></div>
+<div class="drawer" id="drawer" role="dialog" aria-modal="true"></div>
+<div class="toast" id="toast" role="status"></div>
+<script>
+{
+const D=__DATA__;
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const DAY=864e5;
+const pd=s=>{const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
+const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const add=(d,n)=>new Date(d.getFullYear(),d.getMonth(),d.getDate()+n);
+const diff=(a,b)=>Math.round((b-a)/DAY);
+const fd=d=>d?d.toLocaleDateString('es-PE',{day:'numeric',month:'short'}):'Sin fecha';
+const fdl=d=>d.toLocaleDateString('es-PE',{weekday:'short',day:'numeric',month:'short',year:'numeric'});
+const pct=n=>Math.round(n)+'%';
+const money=n=>'S/ '+Math.round(n).toLocaleString('es-PE');
+const T0=pd('2026-12-01'),T1=pd('2027-12-01'),CUT=pd('2027-03-01');
+const FAIRS={tec:{name:'Tecnosalud',up:'TECNOSALUD',date:pd('2027-11-18'),when:'18 al 20 de noviembre de 2027',note:'Edición 20 años, con cóctel de aniversario'},exp:{name:'Expodrinks',up:'EXPODRINKS',date:null,when:'Fecha por confirmar',note:'Cronograma mensual de diciembre a noviembre'}};
+const AREAS={'Planeamiento':['Planeamiento','Funciones Administrativas'],'Documentaria':['Documentaria'],'Comercial':['Comercial','Expositores','Ruedas de negocios'],'Marketing':['Marketing','Visitantes','Conferencias y actividades'],'Operaciones':['Operaciones','Montaje','Inauguración','Durante la feria','Cierre','Post feria'],'Tecnología':['Tecnología','Web y Plataformas']};
+const LBL={done:'Completada',pro:'En proceso',risk:'En riesgo',late:'Retrasada',rev:'En revisión',apr:'Por aprobar',pend:'Pendiente',nodate:'Sin fecha'};
+const COL={done:'var(--ok)',pro:'var(--pro)',risk:'var(--risk)',late:'var(--late)',rev:'var(--rev)',apr:'var(--apr)',pend:'var(--pend)',nodate:'var(--pend)'};
+const DL={ok:'Conforme',rev:'Revisión de requisitos',apr:'Por aprobar',obs:'No conforme',ana:'Analizando'};
+const ACTS=D.acts.map((r,i)=>{const a={id:i,f:r[0],s:r[1],sec:D.secs[r[1]],n:r[2],name:r[3],own:r[4],st:r[5]?pd(r[5]):null,en:r[6]?pd(r[6]):null,av:r[7],bl:(r[8]||[]).map(t=>t.map(pd))};
+ a.dur=a.bl.reduce((n,[i,f])=>n+diff(i,f)+1,0);
+ a.area=Object.keys(AREAS).find(k=>AREAS[k].includes(a.sec))||'Operaciones';
+ a.ow=a.own.split(/,| y /).map(s=>s.trim()).filter(Boolean).map(s=>{s=s[0].toUpperCase()+s.slice(1);return /^equipo/i.test(s)?'Equipo Ferias':s});
+ return a});
+const PEOPLE=[...new Set(ACTS.flatMap(a=>a.ow))].filter(p=>p!=='Sin asignar').sort((a,b)=>ACTS.filter(x=>x.ow.includes(b)).length-ACTS.filter(x=>x.ow.includes(a)).length);
+/* matriz por actividad: herramienta, agente, entregable, criterio, aprobación y dependencias */
+const nrm=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+function toolOf(n){n=nrm(n);if(/plano/.test(n))return'AutoCAD';if(/presupuest|costo|cotiza|base de datos|lista|indicador|liquidac|pago|factura/.test(n))return'Excel';if(/brochure|infograf|diseno|arte|banner|pieza|grafic|redes/.test(n))return'Canva';if(/presentac|congreso|tematica|charla|conferencia/.test(n))return'PowerPoint';if(/contrato|carta|solicitud|reglamento|manual|brief|ficha|declaracion|cargo/.test(n))return'Word';return'PDF'}
+const EXT={AutoCAD:'dwg',Excel:'xlsx',Canva:'png',PowerPoint:'pptx',Word:'docx',PDF:'pdf'};
+function agentOf(a){const n=nrm(a.name);if(a.area==='Documentaria')return'Documentación';if(a.area==='Comercial')return'Comercial';if(a.area==='Marketing'||a.sec==='Web y Plataformas')return'Marketing';if(/presupuest|costo|cotiza|pago|factura|liquidac|contab/.test(n))return'Finanzas';if(a.area==='Planeamiento')return'Seguimiento';return'Operaciones'}
+const DEPR=[[/^elaborar plano comercial/,/brochure|infograf|estructura web venta/],[/recopilar cotizaciones/,/^elaborar presupuesto/],[/^elaborar presupuesto/,/costos comercia|ficha de participac/],[/definir fechas y horarios/,/manual del expositor|reglamento del evento/],[/^brief de feria/,/formulario de brief/],[/^plan comercial/,/material comercial|gestion comercial/],[/elaborar cronograma general/,/plan comercial|plan de marketing/]];
+for(const a of ACTS){a.tool=toolOf(a.name);a.agent=agentOf(a);a.apv=a.area==='Planeamiento'?'Dirección de ferias':'Coordinación de feria';a.deps=[];a.req=[]}
+for(const a of ACTS)for(const [s,t] of DEPR)if(s.test(nrm(a.name)))for(const b of ACTS)if(b.f===a.f&&b!==a&&t.test(nrm(b.name))){a.deps.push(b.id);b.req.push(a.id)}
+const NAV=[['dashboard','Dashboard','M3 3h7v9H3zM14 3h7v5h-7zM14 12h7v9h-7zM3 16h7v5H3z'],['ferias','Mis ferias','M4 21V8l8-5 8 5v13M9 21v-6h6v6'],['cronograma','Cronograma','M3 5h18M3 12h18M3 19h18M7 3v4M7 10v4M14 17v4'],['pendientes','Mis pendientes','M9 6h11M9 12h11M9 18h11M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2'],['seguimiento','Seguimiento','M12 7v5l3 2M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0'],['indicadores','Indicadores','M4 19h16M6 15l4-5 3 3 5-7'],['marketing','Marketing','M3 11v3l12 5V6L3 11zM15 9h3a3 3 0 0 1 0 6h-3'],['comercial','Comercial','M3 12l4-4 4 4 6-6 4 4M3 20h18'],['presupuestos','Presupuestos','M4 6h16v12H4zM4 10h16M8 15h3'],['documentos','Documentos','M6 3h8l4 4v14H6zM14 3v4h4M9 13h6M9 17h6'],['asistente','Asistente IA','M12 3l2 5 5 2-5 2-2 5-2-5-5-2 5-2zM19 15l1 2 2 1-2 1-1 2-1-2-2-1 2-1z'],['agentes','Agentes','M12 8a4 4 0 1 0 0-.1M4 21a8 8 0 0 1 16 0'],['reportes','Reportes','M5 20V10M12 20V4M19 20v-7'],['notificaciones','Notificaciones','M6 8a6 6 0 1 1 12 0c0 7 3 8 3 8H3s3-1 3-8M10 20a2 2 0 0 0 4 0'],['configuracion','Configuración','M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM19 12l2-1-1-3-2 .3-1.5-1.5L17 5l-3-1-1 2h-2L10 4 7 5l.5 1.8L6 8.3 4 8l-1 3 2 1v0l-2 1 1 3 2-.3 1.5 1.5L7 19l3 1 1-2h2l1 2 3-1-.5-1.8 1.5-1.5 2 .3 1-3z']];
+const svg=(p,s=18)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${p}"/></svg>`;
+const SCHED=[['08:00','Revisión de actividades y documentos'],['08:30','Detección de retrasos y riesgos'],['09:00','Alertas por correo a responsables'],['12:00','Verificación de nuevos entregables'],['17:00','Consolidación de avances e indicadores'],['18:00','Reporte ejecutivo diario']];
+let S,ui={gfair:'tec',gq:'',gown:'',gst:'',open:{},per:PEOPLE[0],dfilter:'',dact:'',ntab:'outlook',nopen:-1,rsel:0,cfgReset:0,typing:0,logn:10,alst:'soon',alact:ACTS.findIndex(a=>a.f==='tec'&&/^elaborar plano comercial/i.test(a.name))};
+const ic=k=>NAV.find(n=>n[0]===k)[2];
+
+/* ---------- state ---------- */
+function rnd(){S.r=(S.r+0x6D2B79F5)|0;let t=S.r;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return((t^t>>>14)>>>0)/4294967296}
+const now=()=>pd(S.day);
+function exp(a,t=now()){if(!a.st)return null;if(t<a.st)return 0;if(t>=a.en)return 100;return 100*a.bl.reduce((n,[i,f])=>t<i?n:n+diff(i,t<f?t:f)+1,0)/a.dur}
+/* en pausa: entre dos tramos de la barra, sin trabajo programado */
+const paused=(a,t=now())=>!!a.st&&t>a.st&&t<a.en&&!a.bl.some(([i,f])=>t>=i&&t<=f);
+const fdr=a=>a.bl.map(([i,f])=>fd(i)+' – '+fd(f)).join('<br>')||'Sin fecha';
+function stat(a){const x=S.a[a.id];if(x.v)return'done';if(x.r===2)return'apr';if(x.r)return'rev';if(!a.en)return'nodate';const t=now();if(t>a.en)return'late';if(t<a.st)return'pend';return exp(a,t)-x.p>=15?'risk':'pro'}
+function docName(a,v=1){const b=nrm(a.name).replace(/[^a-z0-9 ]/g,'').trim().split(/\s+/).slice(0,4).map(w=>w[0].toUpperCase()+w.slice(1)).join('_');return `${b}_${FAIRS[a.f].name}_v${v}.${EXT[a.tool]}`}
+function init(){
+ const t=T0;
+ S={v:3,r:20271118,day:iso(t),start:iso(t),fair:'all',a:{},docs:[],notes:[],log:[],reports:[],chat:[],lead:3,times:SCHED.map(s=>s[0]),al:{},st:{al:0,a24:0,auto:0,man:0},
+  m:{tec:{sg:180,ss:61,vg:9000,vr:420,bud:980000,com:0.22,exe:0.09},exp:{sg:120,ss:38,vg:6000,vr:260,bud:720000,com:0.18,exe:0.07}},agents:{}};
+ for(const a of ACTS){const k=.5+rnd()*.7,e=exp(a,t)||0;let p=a.av!=null?a.av*100:Math.min(100,Math.round(e*k));if(a.av==null&&e>=100&&k>.8)p=100;
+  S.a[a.id]={p:Math.round(p),k,v:p>=100?1:0,r:0,d:p>=100?iso(a.en<t?a.en:t):''};
+  if(p>=100)S.docs.push({id:S.docs.length,name:docName(a),act:a.id,date:iso(a.en<t?a.en:t),size:40000+Math.round(rnd()*900000),st:'ok',by:a.own,note:'Aprobado por '+a.apv,try:1})}
+ const L=ACTS.map(stat);
+ S.log.push({date:S.day,ev:[['up',`Cronograma 2027 cargado: ${ACTS.length} actividades (Tecnosalud ${ACTS.filter(a=>a.f==='tec').length}, Expodrinks ${ACTS.filter(a=>a.f==='exp').length}), cada una con responsable, agente, herramienta y criterio de cierre.`],['ok',`${L.filter(s=>s==='done').length} actividades cerradas con entregable aprobado.`],['late',`${L.filter(s=>s==='late'||s==='risk').length} actividades retrasadas o en riesgo.`],['agent',`${L.filter(s=>s==='nodate').length} actividades sin fecha y ${ACTS.filter(a=>a.own==='Sin asignar').length} sin responsable en el Gantt.`]]});
+ S.reports.push(mkReport('Diario'));
+ while(now()<CUT)step();
+ S.notes.forEach(n=>{if(n.date<iso(add(CUT,-3)))n.read=1});
+}
+function save(){try{localStorage.setItem('ccl-se-v3',JSON.stringify(S))}catch(e){}}
+function note(ch,to,subj,body,f){S.notes.unshift({ch,to,subj,body,f:f||'',date:S.day,time:ch==='outlook'?S.times[2]:S.times[3],read:0});if(S.notes.length>250)S.notes.length=250}
+function logEv(type,txt,man){let l=S.log.find(x=>x.date===S.day);if(!l){l={date:S.day,ev:[]};S.log.push(l)}if(man&&S.u){txt+=' · '+ME().name;audit(txt)}l.ev.push([type,txt]);S.st[man?'man':'auto']++}
+function addDoc(a,name,size,by){const d={id:S.docs.length,name,act:a.id,date:S.day,size,st:'rev',by,note:'',try:S.docs.filter(x=>x.act===a.id).length+1};S.docs.unshift(d);S.a[a.id].r=1;return d}
+const REASONS=['Falta la firma del responsable.','No corresponde a la versión aprobada.','Faltan anexos solicitados en el brief.','No incluye el sustento de cotizaciones.','La cantidad de stands no coincide con la distribución.'];
+/* paso 1: revisión de requisitos (Agente de Documentación) */
+function validate(d,ok){const a=ACTS[d.act],x=S.a[a.id];
+ if(ok){d.st='apr';d.note='Requisitos conformes. Aprobación solicitada a '+a.apv;x.r=2;note('outlook',a.apv,`Aprobación requerida: ${a.name}`,`El entregable “${d.name}” de ${a.own} (${FAIRS[a.f].name}) cumple los requisitos.\n\nCriterio: ${crit(a)}\n\nAprueba o solicita corrección desde la plataforma.`);logEv('agent',`Requisitos conformes: ${a.name}. Pasa a aprobación.`)}
+ else reject(d,REASONS[Math.floor(rnd()*REASONS.length)])}
+/* paso 2: aprobación (Agente de Calidad + responsable de aprobación) */
+function approve(d){const a=ACTS[d.act],x=S.a[a.id];x.r=0;d.st='ok';d.note='Aprobado por '+a.apv;x.v=1;x.p=100;x.d=S.day;
+ note('teams',a.own,'Actividad cerrada',`${a.name} (${FAIRS[a.f].name}) fue aprobada. Gantt, indicadores y reportes actualizados.`,a.f);logEv('ok',`Conforme y cerrada: ${a.name} · ${FAIRS[a.f].name}`);
+ const dep=a.deps.map(i=>ACTS[i]).filter(b=>!S.a[b.id].v);
+ if(dep.length){note('outlook',[...new Set(dep.map(b=>b.own))].join(', '),`Se habilitan ${dep.length} actividad(es) dependientes`,`Al cerrarse “${a.name}” quedan habilitadas:\n${dep.map(b=>'• '+b.name+' ('+b.own+')').join('\n')}`);logEv('mail',`Dependencias activadas: ${dep.map(b=>b.name).slice(0,3).join(', ')}${dep.length>3?'…':''}`)}}
+function reject(d,why){const a=ACTS[d.act],x=S.a[a.id];x.r=0;d.st='obs';d.note=why;x.p=Math.min(x.p,85);
+ note('outlook',a.own,`Corrección solicitada: ${a.name}`,`Tu entregable “${d.name}” no está conforme.\n\nMotivo: ${why}\n\nCarga la versión corregida en la plataforma.`);logEv('obs',`No conforme: ${a.name} · ${why}`)}
+const crit=a=>`Archivo ${a.tool} vinculado, requisitos del entregable completos y aprobación de ${a.apv}.`;
+function step(){
+ const t=add(now(),1);S.day=iso(t);
+ for(const d of S.docs.filter(d=>d.st==='apr'))rnd()<.9?approve(d):reject(d,'Aprobación denegada: requiere ajustes del responsable.');
+ for(const d of S.docs.filter(d=>d.st==='rev'))validate(d,rnd()<.85);
+ for(const a of ACTS){const x=S.a[a.id];if(x.v||x.r||!a.st||t<a.st)continue;
+  const dur=a.dur,obs=S.docs.some(d=>d.act===a.id&&d.st==='obs');if(!obs&&paused(a,t))continue;x.p=Math.min(100,x.p+(obs?15:100/dur*x.k*(.4+rnd()*1.1)));
+  if(x.p>=100){x.p=100;addDoc(a,docName(a,S.docs.filter(d=>d.act===a.id).length+1),30000+Math.round(rnd()*800000),a.own);logEv('up',`Entregable recibido: ${a.name} (${a.own})`)}}
+ for(const id in S.al){const[dd,p0]=S.al[id];if(diff(pd(dd),t)>=1){if(S.a[id].p>p0+3||S.a[id].r||S.a[id].v)S.st.a24++;delete S.al[id]}}
+ const soon={},late={};
+ for(const a of ACTS){const x=S.a[a.id];if(x.v||!a.en)continue;const dd=diff(t,a.en);
+  if(dd===S.lead&&!x.r){(soon[a.own]=soon[a.own]||[]).push(a);S.al[a.id]=[S.day,x.p];S.st.al++}
+  if(dd===-1)(late[a.own]=late[a.own]||[]).push(a)}
+ for(const o in soon){note('outlook',o,`Recordatorio: ${soon[o].length} entregable(s) vencen en ${S.lead} días`,`Hola ${o},\n\nTienes entregables que vencen el ${fd(soon[o][0].en)}:\n${soon[o].slice(0,8).map(a=>'• '+a.name+' ('+FAIRS[a.f].name+')').join('\n')}\n\nActualiza el avance y confirma la entrega en la plataforma.\n\nCCL Smart Events`)}
+ const nS=Object.values(soon).flat().length,nL=Object.values(late).flat().length;
+ if(nS)logEv('mail',`${nS} alertas preventivas enviadas a ${Object.keys(soon).length} responsable(s).`);
+ for(const o in late){note('teams',o,'Actividad vencida',`${late[o].map(a=>a.name).slice(0,5).join(', ')} superó su fecha límite sin entregable aprobado. Coordinación fue notificada.`,late[o][0].f);
+  note('outlook','Coordinación',`Escalamiento: ${late[o].length} actividad(es) vencida(s) de ${o}`,`Actividades vencidas al ${fd(t)}:\n${late[o].slice(0,8).map(a=>'• '+a.name+' ('+FAIRS[a.f].name+')').join('\n')}\n\nSe recomienda reprogramar o asignar apoyo.`)}
+ if(nL)logEv('late',`${nL} actividad(es) pasaron a estado retrasado. Escalamiento enviado a Coordinación.`);
+ for(const k in S.m){const m=S.m[k],f=FAIRS[k].date||pd('2027-08-15'),left=Math.max(1,diff(t,f)),boost=left<120?2:1;
+  if(rnd()<.32*boost&&m.ss<m.sg)m.ss++;m.vr+=Math.round(rnd()*(left<150?28:6)*boost);m.com=Math.min(.97,m.com+rnd()*.0035);m.exe=Math.min(m.com,m.exe+rnd()*.0028)}
+ S.reports.unshift(mkReport('Diario'));logEv('rep','Reporte ejecutivo diario generado (18:00).');
+ if(t.getDay()===5){const r=mkReport('Semanal');S.reports.unshift(r);note('outlook','Gerencia','Informe semanal de ferias',repText(r));logEv('mail','Informe semanal enviado a Gerencia.')}
+ if(S.reports.length>40)S.reports.length=40;
+}
+/* métricas de efectividad del flujo */
+function eff(){const L=FA(),dn=L.filter(a=>S.a[a.id].v),late=L.filter(a=>stat(a)==='late');
+ const ok1=new Set(),dec=new Set();for(const d of S.docs){const a=ACTS[d.act];if(!L.includes(a)||d.try!==1)continue;if(d.st==='ok'){ok1.add(d.act);dec.add(d.act)}else if(d.st==='obs')dec.add(d.act)}
+ const ontime=dn.filter(a=>!a.en||pd(S.a[a.id].d)<=a.en).length,linked=dn.filter(a=>S.docs.some(d=>d.act===a.id&&d.st==='ok')).length;
+ const rep=S.reports.length,auto=S.reports.filter(r=>r.kind!=='Gerencial').length;
+ return[['Planificación','Actividades correctamente estructuradas',100*L.filter(a=>a.st&&a.own!=='Sin asignar').length/L.length,100,'%'],
+  ['Ejecución','Cumplimiento de actividades en plazo',(ontime+late.length)?100*ontime/(ontime+late.length):100,95,'%'],
+  ['Documentación','Entregables requeridos vinculados',dn.length?100*linked/dn.length:100,100,'%'],
+  ['Calidad','Entregables aprobados en primera revisión',dec.size?100*ok1.size/dec.size:100,85,'%'],
+  ['Comunicación','Alertas atendidas en 24 horas',S.st.al?100*S.st.a24/S.st.al:100,90,'%'],
+  ['Automatización','Seguimiento realizado automáticamente',100*S.st.auto/Math.max(1,S.st.auto+S.st.man),70,'%'],
+  ['Productividad','Reportes generados sin intervención',rep?100*auto/rep:100,80,'%'],
+  ['Riesgos','Actividades críticas vencidas',late.filter(a=>a.deps.length||a.area==='Documentaria').length,0,'n'],
+  ['Control','Trazabilidad de aprobaciones',dn.length?100*dn.filter(a=>S.docs.some(d=>d.act===a.id&&d.st==='ok'&&/Aprobado/.test(d.note))).length/dn.length:100,100,'%']]}
+
+/* ---------- metrics ---------- */
+const FA=(f=S.fair)=>f==='all'?ACTS:ACTS.filter(a=>a.f===f);
+function kp(L){const c={done:0,pro:0,risk:0,late:0,rev:0,apr:0,pend:0,nodate:0};let se=0,sp=0,sa=0;
+ for(const a of L){c[stat(a)]++;const e=exp(a);const p=S.a[a.id].p;sa+=p;if(e>0){se+=e;sp+=Math.min(p,e)}}
+ return{n:L.length,c,cum:se?100*sp/se:100,avance:L.length?sa/L.length:0}}
+function attention(L){return L.filter(a=>['late','risk','nodate'].includes(stat(a))).sort((a,b)=>{const o={late:0,risk:1,nodate:2};return o[stat(a)]-o[stat(b)]||((exp(b)||0)-S.a[b.id].p)-((exp(a)||0)-S.a[a.id].p)})}
+function mkReport(kind){const K={};for(const f of ['tec','exp']){const k=kp(FA(f));K[f]={n:k.n,c:k.c,cum:Math.round(k.cum),av:Math.round(k.avance)}}
+ const att=attention(ACTS).slice(0,8).map(a=>[a.id,stat(a)]);
+ const ar=Object.keys(AREAS).map(n=>[n,Math.round(kp(ACTS.filter(a=>a.area===n)).cum)]).sort((a,b)=>a[1]-b[1]);
+ return{id:Date.now()+Math.random(),kind,date:S.day,K,att,ar,m:JSON.parse(JSON.stringify(S.m)),sent:0}}
+function repText(r){const L=[`Informe ${r.kind.toLowerCase()} · ${fdl(pd(r.date))}`,''];
+ for(const f in r.K){const k=r.K[f];L.push(`${FAIRS[f].up}: ${k.n} actividades, ${k.c.done} completadas, ${k.c.late} retrasadas, ${k.c.risk} en riesgo. Cumplimiento del plan ${k.cum}%. Stands ${r.m[f].ss}/${r.m[f].sg}.`)}
+ L.push('','Requieren atención:');r.att.forEach(([i,s])=>L.push(`• ${ACTS[i].name} (${FAIRS[ACTS[i].f].name}, ${ACTS[i].own}) — ${LBL[s]}`));
+ L.push('',`Área con menor cumplimiento: ${r.ar[0][0]} (${r.ar[0][1]}%).`);return L.join('\n')}
+
+/* ---------- ui helpers ---------- */
+const bar=(p,c='var(--acc)')=>`<div class="bar"><i style="width:${Math.max(0,Math.min(100,p))}%;background:${c}"></i></div>`;
+const chip=s=>`<span class="chip c-${s}">${LBL[s]||s}</span>`;
+const kpi=(l,v,sub='',c='')=>`<div class="card kpi"><small>${l}</small><b style="${c?'color:'+c:''}">${v}</b>${sub?`<span>${sub}</span>`:''}</div>`;
+function actLi(a,extra=''){const s=stat(a);return `<li><span class="dot" style="--c:${COL[s]}"></span><div class="t"><button class="lk" data-open="${a.id}">${esc(a.name)}</button><small>${FAIRS[a.f].name} · ${esc(a.own)} · vence ${fd(a.en)}${extra}</small></div>${chip(s)}</li>`}
+function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>e.classList.remove('on'),2600)}
+function stackBar(c){const T=Object.values(c).reduce((a,b)=>a+b,0)||1;const k=['done','pro','rev','apr','risk','late','pend','nodate'];
+ return `<div class="stack">${k.map(s=>c[s]?`<i style="width:${100*c[s]/T}%;background:${COL[s]}" title="${LBL[s]}: ${c[s]}"></i>`:'').join('')}</div><div class="leg">${k.filter(s=>c[s]).map(s=>`<span style="--c:${COL[s]}">${LBL[s]}: <b>${c[s]}</b></span>`).join('')}</div>`}
+function areaBars(L){return Object.keys(AREAS).map(n=>{const k=kp(L.filter(a=>a.area===n));const v=Math.round(k.cum);return `<div class="rowb"><span>${n}</span><b>${v}%</b></div>${bar(v,v>=80?'var(--ok)':v>=60?'var(--risk)':'var(--late)')}`}).join('')}
+const fairLabel=()=>S.fair==='all'?'todas las ferias':FAIRS[S.fair].name;
+
+/* ---------- views ---------- */
+const V={};
+V.dashboard=()=>{const L=FA(),k=kp(L),att=attention(L).slice(0,5),today=S.log.find(l=>l.date===S.day);
+ const nx=L.filter(a=>!S.a[a.id].v&&a.en&&a.en>=now()&&diff(now(),a.en)<=7).sort((a,b)=>a.en-b.en).slice(0,6);
+ return `<h1>Gestión de ferias 2027</h1><p class="sub">Resumen ejecutivo de ${fairLabel()} al ${fdl(now())}</p>
+ <div class="grid k4">${kpi('Actividades',k.n,`${k.c.pro+k.c.rev+k.c.apr} en curso`)}${kpi('Completadas',k.c.done,pct(100*k.c.done/k.n)+' del total','var(--ok)')}${kpi('Retrasadas',k.c.late,`${k.c.risk} más en riesgo`,'var(--late)')}${kpi('Cumplimiento del plan',pct(k.cum),'avance real frente al esperado')}</div>
+ <div class="grid c2" style="margin-top:16px">
+  <div class="grid">
+   <div class="card"><h2>Mis ferias</h2>${['tec','exp'].map(f=>{const q=kp(FA(f));return `<button class="fair" data-fair="${f}" data-go="cronograma"><div class="row"><b>${FAIRS[f].up}</b><span class="tag" style="margin-left:auto">${q.n} actividades</span></div><p>${FAIRS[f].when} · ${q.c.late} retrasadas · ${q.c.risk} en riesgo</p>${bar(q.avance)}<div class="rowb" style="margin:6px 0 0"><span class="tag">Avance general</span><b>${pct(q.avance)}</b></div></button>`}).join('')}</div>
+   <div class="card"><h2>Estado de actividades</h2>${stackBar(k.c)}</div>
+   <div class="card"><h2>Flujo de entregables</h2>${pipe(L)}<p class="tag" style="margin:10px 0 0">Una actividad solo se cierra cuando su entregable cumple los requisitos y tiene aprobación.</p></div>
+   <div class="card"><h2>Cumplimiento por área</h2>${areaBars(L)}</div>
+  </div>
+  <div class="grid" style="align-content:start">
+   <div class="card f"><h2>Seguimiento diario</h2><ul class="list">${(today?today.ev.slice(0,4):[['ok','Sin novedades registradas hoy.']]).map(e=>`<li><span class="dot" style="--c:${evc(e[0])}"></span><div class="t">${esc(e[1])}</div></li>`).join('')}</ul><button class="btn s" data-go="seguimiento" style="margin-top:8px">Ver historial</button></div>
+   <div class="card"><h2>Requieren atención</h2>${att.length?`<ul class="list">${att.map(a=>actLi(a)).join('')}</ul>`:'<p class="tag">No hay actividades retrasadas ni en riesgo.</p>'}</div>
+   <div class="card"><h2>${svg(ic('asistente'))} Asistente inteligente</h2><p class="tag" style="margin:0">Consulta el estado de tus ferias.</p>
+    ${['¿Qué actividades están retrasadas?','¿Cómo avanzan las ventas?','¿Qué debemos priorizar esta semana?'].map(q=>`<button class="ask" data-ask="${q}">${q}</button>`).join('')}<button class="ask" data-a="report">Generar informe gerencial</button></div>
+  </div></div>
+ <div class="card" style="margin-top:16px"><h2>Vencen en los próximos 7 días</h2>${nx.length?`<ul class="list">${nx.map(a=>actLi(a)).join('')}</ul>`:'<p class="tag">Ningún entregable vence esta semana.</p>'}</div>`};
+function pipe(L){const D2=S.docs.filter(d=>L.includes(ACTS[d.act]));const st=L.map(stat);return `<div class="pipe">${[['En ejecución',st.filter(s=>['pro','risk','late'].includes(s)).length],['Revisión de requisitos',D2.filter(d=>d.st==='rev'||d.st==='ana').length],['Por aprobar',D2.filter(d=>d.st==='apr').length],['No conforme',D2.filter(d=>d.st==='obs'&&!S.a[d.act].v&&!S.a[d.act].r).length],['Cerradas',st.filter(s=>s==='done').length]].map(([l,n])=>`<div><b>${n}</b>${l}</div>`).join('')}</div>`}
+const evc=t=>({ok:'var(--ok)',obs:'var(--late)',late:'var(--late)',mail:'var(--pro)',rep:'var(--acc)',up:'var(--rev)',agent:'var(--risk)',prog:'var(--pro)'}[t]||'var(--pend)');
+
+V.ferias=()=>`<h1>Mis ferias</h1><p class="sub">Al seleccionar una feria, todos los módulos se filtran automáticamente.</p>
+ <div class="grid half">${['tec','exp'].map(f=>{const L=FA(f),k=kp(L),F=FAIRS[f],dl=F.date?diff(now(),F.date):null;return `<div class="card"><div class="row"><h2 style="margin:0;font-size:22px">${F.up} 2027</h2>${S.fair===f?'<span class="chip c-ok" style="margin-left:auto">Seleccionada</span>':''}</div>
+ <p class="tag">${F.when} · ${F.note}</p>
+ <div class="grid half" style="margin:14px 0"><div><span class="big">${dl!=null?dl:'—'}</span><br><span class="tag">${dl!=null?'días para la feria':'fecha por confirmar'}</span></div><div><span class="big">${pct(k.avance)}</span><br><span class="tag">avance general</span></div></div>
+ ${stackBar(k.c)}<h3 style="margin-top:18px">Cumplimiento por área</h3>${areaBars(L)}
+ <div class="row" style="margin-top:16px;flex-wrap:wrap"><button class="btn p" data-fair="${f}" data-go="dashboard">Ver dashboard</button><button class="btn" data-fair="${f}" data-go="cronograma">Abrir cronograma</button></div></div>`}).join('')}</div>
+ <div class="card f" style="margin-top:16px"><h2>Futuras ferias</h2><p class="tag" style="margin:0">Las nuevas ferias usan la misma plantilla de 17 frentes de trabajo de Tecnosalud y Expodrinks: planeamiento, documentaria, comercial, marketing, operaciones, montaje y post feria, entre otros.</p></div>`;
+
+V.cronograma=()=>{const f=S.fair==='all'?ui.gfair:S.fair;let L=FA(f);
+ const q=ui.gq.toLowerCase();if(q)L=L.filter(a=>(a.name+' '+a.own).toLowerCase().includes(q));if(ui.gown)L=L.filter(a=>a.ow.includes(ui.gown));if(ui.gst)L=L.filter(a=>stat(a)===ui.gst);
+ const span=T1-T0,nl=100*(now()-T0)/span;const mon=['Dic','Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Set','Oct','Nov'];
+ const secs=[...new Set(L.map(a=>a.s))];const filt=q||ui.gown||ui.gst;
+ return `<h1>Cronograma ${FAIRS[f].name} 2027</h1><p class="sub">${FA(f).length} actividades del Gantt maestro. Toca una actividad para registrar avance o cargar evidencia.</p>
+ <div class="tools">${S.fair==='all'?`<div class="seg">${['tec','exp'].map(x=>`<button class="${x===f?'on':''}" data-gf="${x}">${FAIRS[x].name}</button>`).join('')}</div>`:''}
+ <input type="search" id="gq" placeholder="Buscar actividad o responsable" value="${esc(ui.gq)}" aria-label="Buscar">
+ <select id="gown" aria-label="Responsable"><option value="">Todos los responsables</option>${PEOPLE.map(p=>`<option ${ui.gown===p?'selected':''}>${esc(p)}</option>`).join('')}</select>
+ <select id="gst" aria-label="Estado"><option value="">Todos los estados</option>${Object.keys(LBL).map(s=>`<option value="${s}" ${ui.gst===s?'selected':''}>${LBL[s]}</option>`).join('')}</select>
+ <button class="btn s" data-a="gall">${secs.every(s=>ui.open[f+s]!==false)?'Contraer todo':'Expandir todo'}</button></div>
+ <div class="card" style="padding:0;overflow:hidden"><div class="scroll" style="max-height:70vh"><div class="gantt">
+ <div class="gh"><div class="gn"><b>Actividad</b></div><div class="months">${mon.map((m,i)=>`<span>${m} ${i?'27':'26'}</span>`).join('')}</div></div>
+ ${secs.map(s=>{const A=L.filter(a=>a.s===s),k=kp(A),op=filt||ui.open[f+s]!==false;return `<button class="gs" data-sec="${f+s}" aria-expanded="${op}">${op?'▾':'▸'} ${esc(D.secs[s])} <small>${A.length} · ${k.c.done} completadas${k.c.late?` · ${k.c.late} retrasadas`:''}</small>${bar(k.avance)}</button>
+ ${op?A.map(a=>{const st=stat(a),x=S.a[a.id];let q=a.dur*x.p/100;return `<div class="gr" data-open="${a.id}"><div class="gn"><small>${a.n}</small><span title="${esc(a.name)}">${esc(a.name)}</span><small>${esc(a.own)}</small></div><div class="gt">${nl>0&&nl<100?`<i class="now" style="left:${nl}%"></i>`:''}${a.st?a.bl.map(([i,f])=>{const n=diff(i,f)+1,h=Math.max(0,Math.min(n,q));q-=n;return `<div class="gb" style="--c:${COL[st]};left:${100*(i-T0)/span}%;width:${100*(add(f,1)-i)/span}%" title="${LBL[st]} · ${Math.round(x.p)}% · ${fd(i)} – ${fd(f)}"><i style="width:${100*h/n}%"></i></div>`}).join(''):'<small style="padding:7px;display:block;color:var(--mute)">Sin fecha programada</small>'}</div></div>`}).join(''):''}`}).join('')}
+ ${L.length?'':'<p style="padding:20px" class="tag">Ninguna actividad coincide con los filtros.</p>'}</div></div></div>
+ <div class="leg">${Object.keys(LBL).map(s=>`<span style="--c:${COL[s]}">${LBL[s]}</span>`).join('')}<span style="--c:var(--late)">Línea roja: día simulado</span></div>`};
+
+V.pendientes=()=>{const me=ME();if(me.per)ui.per=me.per;const p=ui.per;const L=FA().filter(a=>a.ow.includes(p)&&!S.a[a.id].v);const o={late:0,risk:1,rev:2,pro:3,nodate:4,pend:5};L.sort((a,b)=>o[stat(a)]-o[stat(b)]||(a.en||T1)-(b.en||T1));
+ const g=s=>L.filter(a=>s.includes(stat(a)));const done=FA().filter(a=>a.ow.includes(p)&&S.a[a.id].v).length;
+ return `<h1>Mis pendientes</h1><p class="sub">Actividades asignadas por responsable en ${fairLabel()}. Entrega avances y archivos desde aquí.</p>
+ ${me.per?'':`<div class="chips" style="margin-bottom:18px">${PEOPLE.map(x=>`<button class="${x===p?'on':''}" data-per="${esc(x)}">${esc(x)}</button>`).join('')}</div>`}
+ <div class="grid k4">${kpi('Pendientes',L.length)}${kpi('Retrasadas',g(['late']).length,'','var(--late)')}${kpi('En revisión',g(['rev']).length,'','var(--rev)')}${kpi('Completadas',done,'','var(--ok)')}</div>
+ <div class="card" style="margin-top:16px"><h2>Por entregar · ${esc(p)}</h2>${L.length?`<ul class="list">${L.slice(0,40).map(a=>{const x=S.a[a.id];return `<li><span class="dot" style="--c:${COL[stat(a)]}"></span><div class="t"><button class="lk" data-open="${a.id}">${esc(a.name)}</button><small>${FAIRS[a.f].name} · ${esc(a.sec)} · vence ${fd(a.en)} · avance ${Math.round(x.p)}%</small></div>${chip(stat(a))}<button class="btn s" data-open="${a.id}">Entregar</button></li>`}).join('')}</ul>${L.length>40?`<p class="tag">Y ${L.length-40} actividades más en el cronograma.</p>`:''}`:'<p class="tag">No tiene actividades pendientes.</p>'}</div>`};
+
+V.seguimiento=()=>{const days=S.log.slice().reverse();
+ return `<h1>Seguimiento diario</h1><p class="sub">Cada día simulado se revisan actividades y documentos, se detectan retrasos, se envían alertas y se consolida el reporte.</p>
+ <div class="sched">${S.times.map((t,i)=>`<div><b>${t}</b>${SCHED[i][1]}</div>`).join('')}</div>
+ <div class="grid c2" style="margin-top:18px"><div class="card"><h2>Historial</h2><div class="tl">${days.slice(0,ui.logn).map(l=>`<div class="d"><h3>${fdl(pd(l.date))}</h3><ul class="list">${l.ev.map(e=>`<li><span class="dot" style="--c:${evc(e[0])}"></span><div class="t">${esc(e[1])}</div></li>`).join('')}</ul></div>`).join('')}</div>${days.length>ui.logn?'<button class="btn s" data-a="logmore">Ver días anteriores</button>':''}</div>
+ <div class="grid" style="align-content:start"><div class="card f"><h2>Hoy</h2>${(()=>{const k=kp(ACTS);return `<div class="rowb"><span>Actividades revisadas</span><b>${ACTS.filter(a=>a.st&&a.st<=now()).length}</b></div><div class="rowb"><span>Documentos en revisión</span><b>${S.docs.filter(d=>d.st==='rev').length}</b></div><div class="rowb"><span>Retrasadas</span><b style="color:var(--late)">${k.c.late}</b></div><div class="rowb"><span>En riesgo</span><b style="color:var(--risk)">${k.c.risk}</b></div><div class="rowb"><span>Alertas enviadas hoy</span><b>${S.notes.filter(n=>n.date===S.day).length}</b></div>`})()}</div>
+ <div class="card"><h2>Recomendaciones</h2><ul class="list">${recs().map(r=>`<li><span class="dot" style="--c:var(--acc)"></span><div class="t">${r}</div></li>`).join('')}</ul></div></div></div>`};
+function recs(L=FA()){const R=[],att=attention(L);const late=att.filter(a=>stat(a)==='late');
+ if(late.length){const by={};late.forEach(a=>by[a.own]=(by[a.own]||0)+1);const top=Object.entries(by).sort((a,b)=>b[1]-a[1])[0];R.push(`Reprogramar o asignar apoyo a <b>${esc(top[0])}</b>, con ${top[1]} actividad(es) vencida(s).`)}
+ const risk=att.filter(a=>stat(a)==='risk');if(risk.length)R.push(`Solicitar actualización de avance en ${risk.length} actividad(es) en riesgo, empezando por <b>${esc(risk[0].name)}</b>.`);
+ const obs=S.docs.filter(d=>d.st==='obs');if(obs.length)R.push(`Corregir ${obs.length} documento(s) observado(s) antes del próximo corte.`);
+ const nd=L.filter(a=>!a.st);if(nd.length)R.push(`Programar fechas para ${nd.length} actividad(es) sin fecha: ${nd.slice(0,3).map(a=>esc(a.name)).join(', ')}${nd.length>3?` y ${nd.length-3} más`:''}.`);
+ const ar=Object.keys(AREAS).map(n=>[n,kp(L.filter(a=>a.area===n)).cum]).sort((a,b)=>a[1]-b[1])[0];R.push(`Reforzar el área de <b>${ar[0]}</b>, con el menor cumplimiento (${pct(ar[1])}).`);
+ return R}
+
+function areaPage(title,sub,secs,body){const L=FA().filter(a=>secs.includes(a.sec)),k=kp(L);
+ return `<h1>${title}</h1><p class="sub">${sub}</p>${body}
+ <div class="grid c2" style="margin-top:16px"><div class="card"><h2>Actividades del área</h2>${stackBar(k.c)}<ul class="list" style="margin-top:10px">${attention(L).concat(L.filter(a=>['pro','rev'].includes(stat(a)))).slice(0,8).map(a=>actLi(a)).join('')||'<li class="tag">Sin actividades activas.</li>'}</ul></div>
+ <div class="card f"><h2>Por frente de trabajo</h2>${secs.map(s=>{const q=kp(L.filter(a=>a.sec===s));return q.n?`<div class="rowb"><span>${s}</span><b>${q.c.done}/${q.n}</b></div>${bar(q.avance)}`:''}).join('')}</div></div>`}
+const fk=()=>S.fair==='all'?['tec','exp']:[S.fair];
+V.marketing=()=>areaPage('Marketing y convocatoria','Campañas, registro de visitantes y actividades de convocatoria.',AREAS.Marketing,
+ `<div class="grid ${fk().length>1?'half':''}">${fk().map(f=>{const m=S.m[f];return `<div class="card"><h2>${FAIRS[f].up}</h2><div class="rowb"><span>Visitantes registrados</span><b>${m.vr.toLocaleString('es-PE')} / ${m.vg.toLocaleString('es-PE')}</b></div>${bar(100*m.vr/m.vg)}
+ <h3 style="margin-top:16px">Registros por canal</h3>${[['Redes sociales',.44],['Correo',.24],['Web',.2],['Gremios y alianzas',.12]].map(([c,v])=>`<div class="rowb"><span>${c}</span><b>${Math.round(m.vr*v).toLocaleString('es-PE')}</b></div>${bar(v*100*2,'var(--pro)')}`).join('')}</div>`}).join('')}</div><p class="note">Cifras de visitantes y canales ilustrativas; avanzan con el simulador.</p>`);
+V.comercial=()=>areaPage('Gestión comercial','Venta de stands, expositores y ruedas de negocios.',AREAS.Comercial,
+ `<div class="grid ${fk().length>1?'half':''}">${fk().map(f=>{const m=S.m[f],F=FAIRS[f].date||pd('2027-08-15'),el=Math.max(1,diff(pd(S.start),now())),left=Math.max(0,diff(now(),F)),rate=Math.max(.15,(m.ss-(f==='tec'?61:38))/el+.18),proj=Math.min(m.sg*1.1,Math.round(m.ss+rate*left));return `<div class="card"><h2>${FAIRS[f].up}</h2><div class="grid half"><div><span class="big">${m.ss}</span><br><span class="tag">stands vendidos de ${m.sg}</span></div><div><span class="big" style="color:${proj>=m.sg?'var(--ok)':'var(--risk)'}">${pct(100*proj/m.sg)}</span><br><span class="tag">proyección al cierre</span></div></div><div style="margin-top:14px">${bar(100*m.ss/m.sg)}</div><p class="tag">${proj>=m.sg?'Al ritmo actual se alcanza la meta.':`Faltan ${m.sg-proj} stands proyectados para la meta; se recomienda intensificar la gestión de prospectos.`}</p></div>`}).join('')}</div><p class="note">Metas y ventas de stands ilustrativas; avanzan con el simulador.</p>`);
+V.presupuestos=()=>areaPage('Presupuestos','Presupuesto aprobado, comprometido y ejecutado por feria.',['Planeamiento','Funciones Administrativas'],
+ `<div class="grid ${fk().length>1?'half':''}">${fk().map(f=>{const m=S.m[f];return `<div class="card"><h2>${FAIRS[f].up}</h2><div class="rowb"><span>Aprobado</span><b>${money(m.bud)}</b></div>${bar(100,'var(--pend)')}<div class="rowb"><span>Comprometido</span><b>${money(m.bud*m.com)}</b></div>${bar(m.com*100,'var(--pro)')}<div class="rowb"><span>Ejecutado</span><b>${money(m.bud*m.exe)}</b></div>${bar(m.exe*100,'var(--acc)')}<p class="tag">${m.com>.85?'Compromiso por encima del 85%: revisar desviaciones antes de nuevas órdenes.':'Sin desviaciones relevantes frente a lo aprobado.'}</p></div>`}).join('')}</div><p class="note">Montos ilustrativos; avanzan con el simulador.</p>`);
+
+V.documentos=()=>{const open=FA().filter(a=>canEdit(a)&&!S.a[a.id].v&&!S.a[a.id].r&&a.st&&a.st<=now()).sort((a,b)=>a.en-b.en);
+ let docs=S.docs.filter(d=>(S.fair==='all'||ACTS[d.act].f===S.fair)&&(canApprove()||ME().role==='ger'||canEdit(ACTS[d.act])));if(ui.dfilter)docs=docs.filter(d=>d.st===ui.dfilter);
+ return `<h1>Gestión documental</h1><p class="sub">Carga Excel, Word, PDF, imágenes u otros formatos. Cada archivo pasa por revisión de requisitos y aprobación; al quedar conforme se cierra la actividad y se actualizan el cronograma, los indicadores y los reportes.</p>
+ <div class="grid c2"><div class="card"><h2>Cargar entregable</h2><div class="fld"><label for="dact">Actividad</label><select id="dact"><option value="">Selecciona la actividad (${open.length} abiertas)</option>${open.map(a=>`<option value="${a.id}" ${String(ui.dact)===String(a.id)?'selected':''}>${esc(FAIRS[a.f].name+' · '+a.name+' · vence '+fd(a.en))}</option>`).join('')}</select></div>
+ <label class="drop" id="drop"><input type="file" id="dfile" multiple><div>${svg(ic('documentos'),30)}<br><b>Arrastra archivos aquí o haz clic para elegir</b><br><span class="tag">xlsx, docx, pdf, jpg, png y otros</span></div></label></div>
+ <div class="card f"><h2>Resumen</h2>${['ok','apr','rev','obs'].map(s=>`<div class="rowb"><span>${DL[s]}</span><b>${S.docs.filter(d=>d.st===s&&(S.fair==='all'||ACTS[d.act].f===S.fair)).length}</b></div>`).join('')}<p class="tag" style="margin-top:14px">Los archivos vacíos o con “borrador” en el nombre quedan no conformes. Recibir un archivo no cierra la actividad: se verifica el criterio de cumplimiento y la aprobación.</p></div></div>
+ <div class="card" style="margin-top:16px"><div class="row" style="flex-wrap:wrap;margin-bottom:8px"><h2 style="margin:0">Documentos</h2><div class="chips" style="margin-left:auto">${[['','Todos'],['apr','Por aprobar'],['rev','En revisión'],['obs','No conformes'],['ok','Conformes']].map(([v,l])=>`<button class="${ui.dfilter===v?'on':''}" data-df="${v}">${l}</button>`).join('')}</div></div>
+ <div class="scroll"><table class="stack2"><thead><tr><th>Archivo</th><th>Actividad</th><th>Fecha</th><th>Estado</th></tr></thead><tbody>${docs.slice(0,60).map(d=>{const a=ACTS[d.act];return `<tr><td data-l="Archivo"><b>${esc(d.name)}</b><br><span class="tag">${(d.size/1024).toFixed(0)} KB · ${esc(d.by)}</span></td><td data-l="Actividad"><button class="lk" data-open="${a.id}">${esc(a.name)}</button><br><span class="tag">${FAIRS[a.f].name}</span></td><td data-l="Fecha">${fd(pd(d.date))}</td><td data-l="Estado"><span class="chip c-${d.st}">${DL[d.st]}</span>${d.note&&d.st==='obs'?`<br><span class="tag">${esc(d.note)}</span>`:''}${d.st==='apr'&&canApprove()?`<div class="row" style="margin-top:6px"><button class="btn s p" data-apr="${d.id}">Aprobar</button><button class="btn s" data-rej="${d.id}">Solicitar corrección</button></div>`:''}</td></tr>`}).join('')||'<tr><td colspan="4" class="tag">Sin documentos.</td></tr>'}</tbody></table></div></div>`};
+
+V.asistente=()=>`<h1>Asistente IA</h1><p class="sub">Claude analiza el cronograma, los documentos y los indicadores de ${fairLabel()}. Las respuestas se basan solo en la información registrada.</p>
+ <div class="grid c2"><div class="card"><div class="chat" id="chat">${S.chat.length?S.chat.map(m=>`<div class="msg u">${esc(m.q)}</div><div class="msg a">${m.a}</div>`).join(''):'<div class="msg a"><p>Hola. Puedo decirte qué está retrasado, quién tiene entregables pendientes, cómo van las metas comerciales y qué priorizar. Elige una consulta o escríbela.</p></div>'}${ui.typing?'<div class="msg a"><small>Analizando información…</small></div>':''}</div>
+ <form class="form" id="askf"><input id="askq" placeholder="Escribe tu consulta sobre las ferias" autocomplete="off" aria-label="Consulta"><button class="btn p">Enviar</button></form></div>
+ <div class="card f"><h2>Consultas sugeridas</h2><div class="chips">${QS.map(q=>`<button data-ask="${q}">${q}</button>`).join('')}</div>${S.chat.length?'<button class="btn s" data-a="clearchat" style="margin-top:16px">Limpiar historial</button>':''}</div></div>`;
+const QS=['¿Qué actividades podrían retrasar Tecnosalud?','¿Qué responsables tienen entregables pendientes?','¿Estamos cumpliendo las metas comerciales?','¿Qué documentos necesitan correcciones?','¿Qué actividades podrían automatizarse?','¿Qué debemos priorizar esta semana?','¿Qué feria presenta mayores riesgos?'];
+function answer(q){const s=q.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');const f=/tecno/.test(s)?'tec':/expo|drink/.test(s)?'exp':S.fair;const L=FA(f),fl=f==='all'?'ambas ferias':FAIRS[f].name;
+ const foot=`<small>Fuente: cronograma 2027 · ${L.length} actividades evaluadas al ${fd(now())}.</small>`;const li=a=>`<li>${esc(a.name)} — ${esc(a.own)} · ${LBL[stat(a)].toLowerCase()} · vence ${fd(a.en)} · avance ${Math.round(S.a[a.id].p)}% de ${Math.round(exp(a)||0)}% esperado</li>`;
+ if(/retras|atras|tarde|vencid|podrian retrasar/.test(s)){const A=attention(L).filter(a=>a.st);return `<p>En ${fl} hay <b>${A.filter(a=>stat(a)==='late').length} retrasadas</b> y <b>${A.filter(a=>stat(a)==='risk').length} en riesgo</b>. Las de mayor desviación:</p><ul>${A.slice(0,6).map(li).join('')||'<li>Ninguna por ahora.</li>'}</ul>${foot}`}
+ if(/responsable|quien|pendiente/.test(s)){const by={};L.filter(a=>!S.a[a.id].v&&a.en&&(a.en<now()||diff(now(),a.en)<=14)).forEach(a=>{(by[a.own]=by[a.own]||{l:0,s:0})[a.en<now()?'l':'s']++});const E=Object.entries(by).sort((a,b)=>b[1].l-a[1].l||b[1].s-a[1].s);return `<p>Responsables con entregables vencidos o por vencer en 14 días (${fl}):</p><ul>${E.slice(0,8).map(([o,v])=>`<li><b>${esc(o)}</b>: ${v.l} vencido(s), ${v.s} por vencer</li>`).join('')||'<li>Nadie tiene entregables próximos.</li>'}</ul>${foot}`}
+ if(/comercial|venta|stand|meta/.test(s)){const F=f==='all'?['tec','exp']:[f];return `<p>Avance de la meta de stands:</p><ul>${F.map(x=>{const m=S.m[x];return `<li><b>${FAIRS[x].name}</b>: ${m.ss} de ${m.sg} stands (${pct(100*m.ss/m.sg)})</li>`}).join('')}</ul><p>Actividades comerciales: ${kp(L.filter(a=>a.area==='Comercial')).c.done} completadas de ${L.filter(a=>a.area==='Comercial').length}, cumplimiento del plan ${pct(kp(L.filter(a=>a.area==='Comercial')).cum)}.</p><small>Ventas de stands ilustrativas del simulador.</small>`}
+ if(/document|correcc|observ/.test(s)){const O=S.docs.filter(d=>d.st==='obs'&&(f==='all'||ACTS[d.act].f===f));const R=S.docs.filter(d=>d.st==='rev'&&(f==='all'||ACTS[d.act].f===f));const P=S.docs.filter(d=>d.st==='apr'&&(f==='all'||ACTS[d.act].f===f));return `<p><b>${O.length}</b> documento(s) no conformes, <b>${R.length}</b> en revisión de requisitos y <b>${P.length}</b> esperando aprobación.</p><ul>${O.slice(0,6).map(d=>`<li>${esc(d.name)} — ${esc(ACTS[d.act].own)}: ${esc(d.note)}</li>`).join('')||'<li>No hay documentos no conformes.</li>'}</ul><p>Documentaria: ${kp(L.filter(a=>a.area==='Documentaria')).c.done} de ${L.filter(a=>a.area==='Documentaria').length} actividades validadas.</p>${foot}`}
+ if(/automati/.test(s)){const A=L.filter(a=>/envio|seguimiento|reporte|registro|confirmac|base de datos|encuesta|recordatorio|invitac|convocatoria|informe/i.test(a.name.normalize('NFD').replace(/[\u0300-\u036f]/g,'')));return `<p>Encontré <b>${A.length}</b> actividades repetitivas que podrían automatizarse (envíos, registros, confirmaciones, encuestas, informes):</p><ul>${A.slice(0,8).map(a=>`<li>${esc(a.name)} — ${FAIRS[a.f].name}</li>`).join('')}</ul>${foot}`}
+ if(/prioriz|semana|urgente/.test(s)){const A=L.filter(a=>!S.a[a.id].v&&a.en&&(stat(a)==='late'||diff(now(),a.en)<=7)).sort((a,b)=>a.en-b.en);return `<p>Prioridades para los próximos 7 días en ${fl}:</p><ul>${A.slice(0,8).map(li).join('')||'<li>No hay vencimientos esta semana.</li>'}</ul>${foot}`}
+ if(/riesgo|feria/.test(s)){const R=['tec','exp'].map(x=>{const k=kp(FA(x));return[x,k,k.c.late*2+k.c.risk+(100-k.cum)/5]}).sort((a,b)=>b[2]-a[2]);return `<p><b>${FAIRS[R[0][0]].name}</b> presenta mayor riesgo:</p><ul>${R.map(([x,k])=>`<li>${FAIRS[x].name}: ${k.c.late} retrasadas, ${k.c.risk} en riesgo, cumplimiento del plan ${pct(k.cum)}</li>`).join('')}</ul><small>Índice: retrasadas ×2 + en riesgo + brecha de cumplimiento.</small>`}
+ if(/resumen|estado|informe|como va/.test(s)){const k=kp(L);return `<p>${fl}: ${k.n} actividades, ${k.c.done} completadas, ${k.c.pro+k.c.rev} en curso, ${k.c.late} retrasadas y ${k.c.risk} en riesgo. Cumplimiento del plan ${pct(k.cum)}.</p><ul>${recs(L).map(r=>`<li>${r}</li>`).join('')}</ul>${foot}`}
+ return `<p>No encontré información para esa consulta en el cronograma. Puedo responder sobre retrasos, responsables, metas comerciales, documentos, automatización, prioridades y riesgos por feria.</p>`}
+function ask(q){if(!q.trim()||ui.typing)return;ui.typing=1;S.chat.push({q,a:''});const i=S.chat.length-1;render();setTimeout(()=>{S.chat[i].a=answer(q);ui.typing=0;if(S.chat.length>30)S.chat.shift();save();render();const c=$('#chat');if(c)c.scrollTop=c.scrollHeight},650);if(location.hash!=='#asistente')location.hash='asistente'}
+
+const AG=[['seg','Seguimiento','Controla fechas de inicio y vencimiento, solicita avances y registra cierres.','Diaria','M9 6h11M9 12h11M4 6l1 1 2-2M4 12l1 1 2-2'],['doc','Documentación','Vincula archivos y versiones, y revisa los requisitos de cada entregable.','Al recibir documentos','M6 3h8l4 4v14H6zM14 3v4h4'],['cmu','Comunicaciones','Envía alertas, recordatorios, solicitudes de aprobación y escalamientos.','Diaria','M4 6h16v12H4zM4 7l8 6 8-6'],['com','Comercial','Venta de stands, prospectos, distribución y metas comerciales.','Diaria','M3 12l4-4 4 4 6-6 4 4'],['mkt','Marketing','Campañas, brochure, web y registro de visitantes.','Diaria','M3 11v3l12 5V6L3 11z'],['fin','Finanzas','Compara presupuesto aprobado, comprometido y ejecutado.','Semanal','M4 6h16v12H4zM4 10h16'],['ope','Operaciones','Planos, montaje, logística y ejecución de la feria.','Semanal','M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM12 2v3M12 19v3M2 12h3M19 12h3'],['cal','Calidad','Verifica criterios de cumplimiento y aprobaciones antes del cierre.','Al recibir documentos','M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6zM9 12l2 2 4-4'],['ana','Analítica','Consolida indicadores, desviaciones y proyecciones.','Diaria y semanal','M5 20V10M12 20V4M19 20v-7']];
+const AGN={Seguimiento:'seg','Documentación':'doc',Comercial:'com',Marketing:'mkt',Finanzas:'fin',Operaciones:'ope'};
+function agentFind(k){const L=FA(),F=fk(),mine=L.filter(a=>AGN[a.agent]===k);
+ const load=n=>`${mine.length} actividades asignadas · ${mine.filter(a=>['late','risk'].includes(stat(a))).length} retrasadas o en riesgo.`;
+ if(k==='seg'){return [load(),`${L.filter(a=>!S.a[a.id].v&&a.en&&diff(now(),a.en)>=0&&diff(now(),a.en)<=S.lead).length} actividades vencen en ${S.lead} días o menos.`,`${L.filter(a=>a.st&&a.st>now()&&diff(now(),a.st)<=14).length} actividades inician en los próximos 14 días.`]}
+ if(k==='doc')return [load(),`${S.docs.filter(d=>d.st==='rev'||d.st==='ana').length} entregables en revisión de requisitos.`,`${S.docs.filter(d=>d.st==='obs').length} entregables no conformes en el historial.`];
+ if(k==='cmu')return [`${S.notes.filter(n=>n.date===S.day).length} mensajes enviados hoy.`,`${S.notes.filter(n=>/Aprobación requerida/.test(n.subj)).length} solicitudes de aprobación emitidas.`,`${S.notes.filter(n=>/Escalamiento/.test(n.subj)).length} escalamientos a Coordinación.`];
+ if(k==='com')return F.map(f=>`${FAIRS[f].name}: ${S.m[f].ss}/${S.m[f].sg} stands vendidos.`).concat([load()]);
+ if(k==='mkt')return F.map(f=>`${FAIRS[f].name}: ${pct(100*S.m[f].vr/S.m[f].vg)} de la meta de visitantes.`).concat([load()]);
+ if(k==='fin')return F.map(f=>`${FAIRS[f].name}: comprometido ${pct(S.m[f].com*100)}, ejecutado ${pct(S.m[f].exe*100)}.`).concat([load()]);
+ if(k==='ope')return [load(),`${mine.filter(a=>a.tool==='AutoCAD').length} planos en el cronograma, ${mine.filter(a=>a.tool==='AutoCAD'&&S.a[a.id].v).length} aprobados.`];
+ if(k==='cal')return [`${S.docs.filter(d=>d.st==='apr').length} entregables esperando aprobación.`,`Aprobados en primera revisión: ${pct(eff()[3][2])}.`];
+ const A=attention(L).filter(a=>a.st);return [`Cumplimiento del plan: ${pct(kp(L).cum)}.`,`${A.length} actividades críticas detectadas.`].concat(A.slice(0,1).map(a=>`Mayor desviación: ${esc(a.name)} (${esc(a.own)}).`))}
+V.agentes=()=>`<h1>Agentes inteligentes</h1><p class="sub">Claude coordina nueve agentes especializados, transversales a todas las ferias. Cada actividad del Gantt tiene un agente asignado; Seguimiento, Documentación, Comunicaciones, Calidad y Analítica intervienen en todas.</p>
+ <div class="grid c3">${AG.map(([k,n,d,fq,icn])=>`<div class="card agent"><div class="row" style="justify-content:flex-start"><span class="ico">${svg(icn)}</span><div><h3 style="margin:0">${n}</h3><span class="tag">${fq} · última ejecución ${fd(pd(S.agents[k]||S.day))}</span></div></div><p class="tag" style="margin:10px 0 0">${d}</p><ul>${agentFind(k).map(x=>`<li>${x}</li>`).join('')}</ul><button class="btn s" data-agent="${k}">Ejecutar análisis</button></div>`).join('')}</div>`;
+
+V.indicadores=()=>{const E=eff(),k=kp(FA()),st=FA().map(stat);
+ const cy=[['p','Planificar','Gantt',FA().filter(a=>a.st).length+' programadas'],['e','Ejecutar','Actividades',st.filter(s=>['pro','risk','late'].includes(s)).length+' en curso'],['v','Verificar','Entregables',S.docs.filter(d=>['rev','apr','ana'].includes(d.st)).length+' en revisión'],['k','Comunicar','Alertas',S.notes.filter(n=>n.date===S.day).length+' hoy'],['m','Medir','Indicadores',pct(k.cum)+' del plan'],['o','Optimizar','Decisiones',recs().length+' recomendaciones']];
+ return `<h1>Indicadores de efectividad</h1><p class="sub">Métricas del flujo de gestión de ${fairLabel()}, calculadas con los datos del simulador al ${fdl(now())}.</p>
+ <div class="card"><div class="scroll"><table class="stack2"><thead><tr><th>Dimensión</th><th>Indicador</th><th>Actual</th><th>Meta</th><th>Estado</th></tr></thead><tbody>${E.map(([d,n,v,m,u])=>{const ok=u==='n'?v<=m:v>=m;return `<tr><td data-l="Dimensión"><b>${d}</b></td><td data-l="Indicador">${n}${u==='%'?`<div style="max-width:260px;margin-top:6px">${bar(v,ok?'var(--ok)':'var(--risk)')}</div>`:''}</td><td data-l="Actual"><b style="font-size:17px">${u==='n'?v:pct(v)}</b></td><td data-l="Meta">${u==='n'?m:(m===100?'100%':'≥'+m+'%')}</td><td data-l="Estado"><span class="chip c-${ok?'ok':'late'}">${ok?'Cumple':'Por mejorar'}</span></td></tr>`}).join('')}</tbody></table></div></div>
+ <div class="card" style="margin-top:16px"><h2>Ciclo permanente de gestión</h2><div class="cyc">${cy.map(([g,n,s2,v])=>`<div style="grid-area:${g}"><b>${n}</b>${s2}<strong>${v}</strong></div>`).join('')}<div class="core"><b>Claude</b>+ agentes<br>gestión continua</div></div></div>`};
+
+V.reportes=()=>{const R=S.reports,r=R[Math.min(ui.rsel,R.length-1)];
+ return `<h1>Reportes</h1><p class="sub">Informes diarios (18:00), semanales (viernes) y gerenciales bajo demanda.</p>
+ <div class="row" style="margin-bottom:16px"><button class="btn p" data-a="report">Generar informe gerencial</button></div>
+ <div class="grid c2" style="grid-template-columns:minmax(0,.7fr) minmax(0,1.3fr)"><div class="card"><h2>Historial</h2><ul class="list">${R.map((x,i)=>`<li><div class="t"><button class="lk" data-rsel="${i}" ${i===ui.rsel?'style="color:var(--acc)"':''}>Informe ${x.kind.toLowerCase()}</button><small>${fdl(pd(x.date))}${x.sent?' · enviado':''}</small></div></li>`).join('')}</ul></div>
+ <div class="card rep">${r?`<div class="row" style="flex-wrap:wrap"><h2 style="margin:0">Informe ${r.kind.toLowerCase()} · ${fdl(pd(r.date))}</h2><div class="row" style="margin-left:auto"><button class="btn s" data-a="copyrep">Copiar</button><button class="btn s p" data-a="sendrep">${r.sent?'Enviado a Gerencia':'Enviar por correo'}</button></div></div>
+ <div class="grid half" style="margin-top:14px">${Object.entries(r.K).map(([f,k])=>`<div class="card f"><h3>${FAIRS[f].up}</h3><div class="rowb"><span>Completadas</span><b>${k.c.done}/${k.n}</b></div><div class="rowb"><span>Retrasadas · en riesgo</span><b style="color:var(--late)">${k.c.late} · ${k.c.risk}</b></div><div class="rowb"><span>Cumplimiento del plan</span><b>${k.cum}%</b></div>${bar(k.cum)}<div class="rowb"><span>Stands vendidos</span><b>${r.m[f].ss}/${r.m[f].sg}</b></div></div>`).join('')}</div>
+ <h3>Cumplimiento por área</h3>${r.ar.map(([n,v])=>`<div class="rowb"><span>${n}</span><b>${v}%</b></div>${bar(v,v>=80?'var(--ok)':v>=60?'var(--risk)':'var(--late)')}`).join('')}
+ <h3>Requieren atención</h3><ul class="list">${r.att.map(([i,s])=>`<li><span class="dot" style="--c:${COL[s]}"></span><div class="t">${esc(ACTS[i].name)}<small>${FAIRS[ACTS[i].f].name} · ${esc(ACTS[i].own)}</small></div>${chip(s)}</li>`).join('')||'<li class="tag">Sin alertas.</li>'}</ul>`:''}</div></div>`};
+
+V.notificaciones=()=>{const N=myNotes().filter(n=>n.ch===ui.ntab);
+ return `<h1>Notificaciones</h1><p class="sub">Correos y mensajes de equipo generados automáticamente por la plataforma.</p>
+ <div class="row" style="flex-wrap:wrap;margin-bottom:14px"><div class="seg">${[['outlook','Outlook'],['teams','Teams']].map(([k,l])=>`<button class="${ui.ntab===k?'on':''}" data-nt="${k}">${l} (${myNotes().filter(n=>n.ch===k&&!n.read).length})</button>`).join('')}</div><button class="btn s" data-a="readall" style="margin-left:auto">Marcar todo como leído</button></div>
+ ${canApprove()?alertSim():''}
+ <div class="card" style="padding:6px 12px">${N.length?N.slice(0,80).map(n=>{const i=S.notes.indexOf(n);return `<div class="mail"><button data-note="${i}" class="${n.read?'':'u'}" aria-expanded="${ui.nopen===i}"><span class="av" style="--c:${ui.ntab==='teams'?'var(--rev)':'var(--pro)'}">${ui.ntab==='teams'?'TM':'CE'}</span><span>${n.read?'':'<b>'}${esc(n.subj)}${n.read?'':'</b>'}<br><span class="tag">Para: ${esc(n.to)}</span></span><span class="tag">${fd(pd(n.date))} ${n.time}</span></button>${ui.nopen===i?`<div class="body">${esc(n.body)}</div>`:''}</div>`}).join(''):'<p class="tag" style="padding:16px">Aún no hay mensajes. Avanza días en el simulador para generar alertas y reportes.</p>'}</div>`};
+
+function alertSim(){const L=FA(),a=ACTS[L.some(x=>x.id===ui.alact)?ui.alact:L[0].id],F=FAIRS[a.f].up+' 2027';const dep=a.deps.length;
+ const T={soon:['Actividad próxima a vencer',a.own,`La actividad vence dentro de ${S.lead} días. Se solicita actualizar el avance y confirmar la entrega.`,'Enviar recordatorio preventivo por Outlook'],
+  late:['Actividad vencida',a.own+' · copia a Coordinación',`La fecha límite se superó sin entregable aprobado. Se solicita registrar el avance y la nueva fecha de entrega.`,'Escalar a Coordinación y registrar en control de riesgos'],
+  rev:['Entregable pendiente de aprobación',a.apv,`El entregable cumple los requisitos (${crit(a)}) y requiere aprobación para cerrar la actividad.`,'Solicitar aprobación y esperar respuesta'],
+  done:['Actividad completada','Equipo de feria'+(dep?' y responsables dependientes':''),`La actividad fue aprobada y cerrada.${dep?` Se habilitan ${dep} actividad(es) dependiente(s).`:''}`,'Actualizar Gantt, activar dependencias y recalcular KPIs']}[ui.alst];
+ return `<div class="card f" style="margin-bottom:16px"><h2>Simulador de alertas automáticas</h2><p class="tag" style="margin:0">Elige una actividad y un estado para ver la respuesta del sistema.</p>
+ <div class="fld"><label for="alact">Actividad</label><select id="alact">${L.map(x=>`<option value="${x.id}" ${x.id===a.id?'selected':''}>${esc(FAIRS[x.f].name+' · '+x.name)}</option>`).join('')}</select></div>
+ <div class="radios">${[['soon','Por vencer'],['late','Vencido'],['rev','En revisión'],['done','Completado']].map(([k,l])=>`<label><input type="radio" name="alst" value="${k}" ${ui.alst===k?'checked':''}>${l}</label>`).join('')}</div>
+ <div class="card"><div class="row"><span class="ico">${svg('M4 6h16v12H4zM4 7l8 6 8-6')}</span><div><b>${T[0]}</b><br><span class="tag">Para: ${esc(T[1])}</span></div></div><p style="margin:12px 0 0;font-size:14.5px"><b>${F} — ${esc(a.name)}</b><br>${T[2]}</p><p class="tag" style="margin:12px 0 0">Acción del sistema: <b style="color:var(--ink)">${T[3]}</b></p></div></div>`}
+V.configuracion=()=>`<h1>Configuración</h1><p class="sub">Usuarios, horarios de seguimiento, alertas y conexiones.</p>
+ <div class="grid c2"><div class="card"><h2>Usuarios y responsables</h2><div class="scroll"><table class="stack2"><thead><tr><th>Responsable</th><th>Área principal</th><th>Actividades</th><th>Perfil</th></tr></thead><tbody>${PEOPLE.map(p=>{const A=ACTS.filter(a=>a.ow.includes(p));const ar={};A.forEach(a=>ar[a.area]=(ar[a.area]||0)+1);return `<tr><td data-l="Responsable"><b>${esc(p)}</b></td><td data-l="Área principal">${Object.entries(ar).sort((a,b)=>b[1]-a[1])[0][0]}</td><td data-l="Actividades">${A.length}</td><td data-l="Perfil">${(u=>u?RL(u):p==='Eva'?'Dirección':'Responsable')(USERS.find(u=>u.per===p))}</td></tr>`}).join('')}</tbody></table></div></div>
+ <div class="grid" style="align-content:start"><div class="card"><h2>Seguimiento automático</h2>${SCHED.map((s,i)=>`<div class="fld" style="grid-template-columns:110px 1fr;align-items:center;margin:8px 0"><input type="time" id="tm${i}" data-tm="${i}" value="${S.times[i]}" aria-label="${s[1]}"><span style="font-size:14px">${s[1]}</span></div>`).join('')}
+ <div class="fld"><label for="lead">Alertas preventivas</label><select id="lead">${[1,2,3,5,7].map(n=>`<option value="${n}" ${S.lead===n?'selected':''}>${n} día(s) antes del vencimiento</option>`).join('')}</select></div></div>
+ <div class="card f"><h2>Conexiones</h2>${['Microsoft Lists / SharePoint','Outlook','Teams','Power BI','Microsoft 365'].map(c=>`<div class="rowb"><span>${c}</span><span class="chip c-pro">Modo simulación</span></div>`).join('')}</div>
+ <div class="card"><h2>Simulación</h2><p class="tag">Inició el ${fdl(pd(S.start))}. Día actual: ${fdl(now())}.</p><button class="btn" data-a="reset" style="${ui.cfgReset?'border-color:var(--late);color:var(--late)':''}">${ui.cfgReset?'Confirmar reinicio':'Reiniciar simulación'}</button></div></div></div>
+ <div class="grid c2" style="margin-top:16px"><div class="card"><h2>Perfiles y permisos</h2><div class="scroll"><table class="stack2"><thead><tr><th>Perfil</th><th>Inicio</th><th>Qué puede hacer</th></tr></thead><tbody>${Object.values(ROLES).map(r=>`<tr><td data-l="Perfil"><b>${r.l}</b></td><td data-l="Inicio">${NAV.find(n=>n[0]===r.home)[1]}</td><td data-l="Permisos">${r.d}<br><span class="tag">${r.nav.length} módulos</span></td></tr>`).join('')}</tbody></table></div><p class="note">El acceso se hace con la cuenta institucional de Microsoft 365; el perfil se asigna aquí.</p></div>
+ <div class="card"><h2>Registro de auditoría</h2>${(S.audit||[]).length?`<ul class="list">${S.audit.slice(0,25).map(x=>`<li><div class="t">${esc(x.txt)}<small>${esc(x.user)} · ${fd(pd(x.date))}</small></div></li>`).join('')}</ul>`:'<p class="tag">Aún no hay acciones registradas.</p>'}</div></div>`;
+
+/* ---------- drawer ---------- */
+function openAct(id){const a=ACTS[id],x=S.a[id],s=stat(a),e=Math.round(exp(a)||0),gap=e-Math.round(x.p);const D2=S.docs.filter(d=>d.act===id);const obs=D2.some(d=>d.st==='obs')&&!x.r&&!x.v;const pa=D2.find(d=>d.st==='apr');
+ const stg=['Inicio según Gantt','Responsable y agente','Notificación','Ejecución','Revisión de requisitos','Aprobación','Cierre y KPIs'];
+ const cur=s==='done'?7:s==='apr'?5:s==='rev'?4:s==='pend'||s==='nodate'?0:3;
+ const ana=s==='done'?`Entregable conforme y aprobado por ${a.apv}. Actividad cerrada el ${fd(pd(x.d))}`:s==='apr'?`Requisitos conformes. Falta la aprobación de ${a.apv}.`:s==='rev'?`Entregable recibido. El Agente de Documentación revisa los requisitos a las ${S.times[3]}.`:obs?`El último entregable no fue conforme: ${esc(D2.find(d=>d.st==='obs').note)} Se solicitó la corrección a ${esc(a.own)}.`:!a.st?'La actividad no tiene fecha en el Gantt. Se recomienda programarla.':s==='pend'?`Inicia el ${fd(a.st)}. Se notificará a ${esc(a.own)} ese día.`:gap>=15||s==='late'?`Desviación de ${Math.max(gap,0)} puntos frente al avance previsto${s==='late'?' y fecha límite superada':''}. Se recomienda solicitar una actualización a ${esc(a.own)}.`:paused(a)?`En pausa según el Gantt. Se retoma el ${fd(a.bl.find(([i])=>i>now())[0])}.`:'Avance dentro de lo previsto.';
+ $('#drawer').innerHTML=`<button class="x" data-a="close" aria-label="Cerrar">×</button><span class="tag">${FAIRS[a.f].up} 2027 · ${esc(a.sec)} · ${a.n}</span><h2 style="font-size:21px;margin:6px 0 10px">${esc(a.name)}</h2>${chip(s)}
+ <ul class="flow">${stg.map((t,i)=>`<li class="${i<cur?'d':i===cur?(obs&&i===3?'x':'c'):''}">${t}</li>`).join('')}</ul>
+ <div class="mx"><div><span>Responsable</span><b>${esc(a.own)}</b></div><div><span>Fechas</span><b>${fdr(a)}</b></div><div><span>Agente asignado</span><b>${a.agent}</b></div><div><span>Herramienta</span><b>${a.tool}</b></div><div><span>Aprobación</span><b>${a.apv}</b></div><div><span>Entregable</span><b>Archivo ${EXT[a.tool]}</b></div></div>
+ <p class="tag" style="margin:10px 0 0"><b>Criterio de cumplimiento:</b> ${crit(a)}</p>
+ <div class="grid half" style="margin-top:16px"><div><span class="tag">Avance esperado</span><div class="big" style="font-size:30px">${e}%</div>${bar(e,'var(--pend)')}</div><div><span class="tag">Avance real</span><div class="big" style="font-size:30px;color:${COL[s]}">${Math.round(x.p)}%</div>${bar(x.p,COL[s])}</div></div>
+ <div class="card f" style="margin-top:16px"><h3>Análisis del agente</h3><p style="margin:0;font-size:14px">${ana}</p></div>
+ ${pa&&canApprove()?`<div class="row" style="margin-top:14px;flex-wrap:wrap"><button class="btn p" data-apr="${pa.id}">Aprobar y cerrar</button><button class="btn" data-rej="${pa.id}">Solicitar corrección</button></div>`:''}
+ ${s!=='done'&&!x.r&&!canEdit(a)?`<p class="ro">Solo lectura para tu perfil. ${esc(a.own)} es responsable de esta actividad.</p>`:''}${pa&&!canApprove()?`<p class="ro">Esperando la aprobación de ${a.apv}.</p>`:''}
+ ${s!=='done'&&!x.r&&canEdit(a)?`<div class="fld"><label for="dp">Registrar avance: <b id="dpv">${Math.round(x.p)}%</b></label><input type="range" id="dp" min="0" max="100" step="5" value="${Math.round(x.p/5)*5}"></div><button class="btn" data-a="savep" data-id="${id}">Guardar avance</button>
+ <label class="drop" style="margin-top:14px;padding:18px"><input type="file" id="drfile" data-id="${id}" multiple><div><b>${obs?'Subir versión corregida':'Subir entregable'}</b><br><span class="tag">Se revisan requisitos y luego se solicita aprobación</span></div></label>`:''}
+ ${a.req.length||a.deps.length?`<h3 style="margin-top:18px">Dependencias</h3><ul class="list">${a.req.map(i=>actLi(ACTS[i],' · requisito previo')).join('')}${a.deps.map(i=>actLi(ACTS[i],' · se habilita al cerrar')).join('')}</ul>`:''}
+ <h3 style="margin-top:18px">Entregables</h3>${D2.length?`<ul class="list">${D2.map(d=>`<li><div class="t">${esc(d.name)}<small>${fd(pd(d.date))} · revisión ${d.try||1} · ${esc(d.note||'')}</small></div><span class="chip c-${d.st}">${DL[d.st]}</span></li>`).join('')}</ul>`:'<p class="tag">Sin entregables cargados.</p>'}`;
+ $('#drawer').classList.add('on');$('#ov').classList.add('on');ui.drawer=id}
+function closeD(){$('#drawer').classList.remove('on');$('#ov').classList.remove('on');ui.drawer=null}
+function upload(files,id){if(id===''||id==null){toast('Selecciona primero la actividad.');return}const a=ACTS[+id];
+ for(const f of files){if(!canEdit(a)){toast('Tu perfil no puede cargar entregables en esta actividad.');return}const d=addDoc(a,f.name,f.size,ME().name);d.st='ana';logEv('up',`Archivo cargado: ${f.name} para ${a.name}`,1);
+  setTimeout(()=>{validate(d,f.size>0&&!/borrador|draft/i.test(f.name));S.agents.seg=S.day;save();render();if(ui.drawer===a.id)openAct(a.id);toast(d.st==='apr'?`Requisitos conformes. Falta la aprobación de ${a.apv}.`:`No conforme: ${d.note}`)},1300)}
+ ui.dact='';save();render();if(ui.drawer===a.id)openAct(a.id);toast('Revisando requisitos del entregable…')}
+
+/* ---------- perfiles y permisos ---------- */
+const ALLV=NAV.map(n=>n[0]);
+const ROLES={
+ ger:{l:'Gerencia',home:'dashboard',nav:['dashboard','ferias','cronograma','seguimiento','indicadores','marketing','comercial','presupuestos','asistente','agentes','reportes','notificaciones'],d:'Dashboard consolidado, indicadores e informes. Solo consulta.'},
+ coo:{l:'Coordinación de feria',home:'dashboard',nav:ALLV.filter(k=>k!=='configuracion'),d:'Aprueba entregables, reprograma fechas y asigna responsables.'},
+ res:{l:'Responsable',home:'pendientes',nav:['pendientes','cronograma','documentos','asistente','notificaciones'],d:'Ve sus actividades, carga avances y entregables, y responde correcciones.'},
+ are:{l:'Área',home:'marketing',nav:['marketing','pendientes','cronograma','indicadores','documentos','asistente','reportes','notificaciones'],d:'Indicadores de su área en todas las ferias; actualiza las actividades del área.'},
+ adm:{l:'Administrador',home:'dashboard',nav:ALLV,d:'Usuarios, permisos, plantillas, horarios de alertas y auditoría.'}};
+const USERS=[{id:'ger',name:'Gerencia General',role:'ger'},{id:'coo',name:'Coordinación de ferias',role:'coo'},{id:'iba',name:'Ibarra',role:'res',per:'Ibarra'},{id:'tur',name:'Turin',role:'res',per:'Turin'},{id:'ter',name:'Teresa',role:'res',per:'Teresa'},{id:'mkt',name:'Marketing',role:'are',per:'Marketing',area:'Marketing'},{id:'adm',name:'Administrador del sistema',role:'adm'}];
+const ME=()=>USERS.find(u=>u.id===S.u);
+const ini=n=>n.split(/\s+/).map(w=>w[0]).slice(0,2).join('').toUpperCase();
+const RL=u=>u.role==='are'?'Área de '+u.area:ROLES[u.role].l;
+const canApprove=()=>['coo','adm'].includes(ME()?.role);
+function canEdit(a){const u=ME();if(!u)return false;if(['coo','adm'].includes(u.role))return true;if(u.per&&a.ow.includes(u.per))return true;return u.role==='are'&&a.area===u.area}
+const myNotes=()=>{const u=ME();return u&&u.per?S.notes.filter(n=>n.to.toLowerCase().includes(u.per.toLowerCase())):S.notes};
+function audit(txt){(S.audit=S.audit||[]).unshift({date:S.day,user:ME()?.name||'Sistema',txt});if(S.audit.length>300)S.audit.length=300}
+function login(id){S.u=id;const u=ME();ui.per=u.per||PEOPLE[0];ui.gown=u.role==='res'?u.per:'';ui.lstep=0;audit('Inicio de sesión ('+RL(u)+')');save();if(location.hash==='#'+ROLES[u.role].home)render();else location.hash=ROLES[u.role].home}
+function loginView(){const bars=[[2,38,'#0e9f9a'],[10,52,'#2f6fd6'],[24,30,'#0e9f9a'],[18,60,'#7a5bd2'],[40,34,'#2f6fd6'],[52,40,'#0e9f9a'],[66,26,'#c2417f']];
+ return `<div class="login"><section class="lside"><b class="lbrand">CCL Smart Events</b><h1>Gestión inteligente de ferias</h1><p>Cronograma, entregables, aprobaciones e indicadores de Tecnosalud, Expodrinks y las próximas ferias en un solo lugar.</p>
+ <div class="lgantt" aria-hidden="true">${bars.map(([l,w,c])=>`<i style="margin-left:${l}%;width:${w}%;background:${c}"></i>`).join('')}</div>
+ <div class="lstats"><span><b>430</b> actividades</span><span><b>2</b> ferias 2027</span><span><b>9</b> agentes</span></div></section>
+ <section class="lmain">${!ui.lstep?`<h2 style="font-size:28px">Iniciar sesión</h2><p class="tag">Ingresa con tu cuenta institucional. No se crean contraseñas nuevas: el acceso y los permisos se toman de Microsoft 365.</p><button class="btn p" data-a="lstep" style="width:100%;min-height:48px;font-size:16px;margin-top:10px">Ingresar con cuenta institucional</button>`
+ :`<button class="lk tag" data-a="lback">← Volver</button><h2 style="font-size:26px;margin-top:10px">Elige una cuenta</h2><p class="tag" style="margin-top:0">Demostración: cada cuenta muestra la plataforma según su rol.</p>${USERS.map(u=>`<button class="acct" data-login="${u.id}"><span class="av" style="--c:${u.role==='res'?'var(--acc)':u.role==='ger'?'var(--side2)':u.role==='are'?'var(--rev)':'var(--pro)'}">${ini(u.name)}</span><span><b>${esc(u.name)}</b> <span class="chip c-pro">${RL(u)}</span><br><span class="tag">${ROLES[u.role].d}</span></span></button>`).join('')}`}
+ </section></div>`}
+
+/* ---------- render & routing ---------- */
+function route(){const h=location.hash.slice(1),R0=ROLES[ME().role];return V[h]&&R0.nav.includes(h)?h:R0.home}
+function render(){
+ if(!ME()){$('#app').hidden=true;$('#login').hidden=false;$('#login').innerHTML=loginView();closeD();return}
+ $('#app').hidden=false;$('#login').hidden=true;
+ const u=ME(),r=route(),un=myNotes().filter(n=>!n.read).length;
+ $('#who').innerHTML=`<i>${ini(u.name)}</i><div><b>${esc(u.name)}</b><br><span style="opacity:.75">${RL(u)}</span></div><button data-a="logout">Cambiar</button>`;
+ $('#nav').innerHTML=NAV.filter(n=>ROLES[u.role].nav.includes(n[0])).map(([k,l,p])=>`<a href="#${k}" class="${k===r?'on':''}">${svg(p)}${l}${k==='notificaciones'&&un?`<em>${un}</em>`:''}${k==='pendientes'?'':''}</a>`).join('');
+ $('#fairs').innerHTML=[['all','Todas'],['tec','Tecnosalud'],['exp','Expodrinks']].map(([k,l])=>`<button class="${S.fair===k?'on':''}" data-fair="${k}">${l}</button>`).join('');
+ $('#crumb').innerHTML=`Inicio / <b>${NAV.find(n=>n[0]===r)[1]}</b> · ${esc(u.name)}`;$('#simday').textContent=fdl(now());
+ const b=$('#bellc');b.hidden=!un;b.textContent=un>99?'99+':un;
+ const ae=document.activeElement,aid=ae&&ae.id,pos=ae&&ae.selectionStart;
+ $('#view').innerHTML=V[r]();
+ if(aid){const e=document.getElementById(aid);if(e&&e.closest('#view')){e.focus();try{if(pos!=null)e.setSelectionRange(pos,pos)}catch(_){}}}
+ if(r==='asistente'){const c=$('#chat');if(c)c.scrollTop=c.scrollHeight}}
+addEventListener('hashchange',()=>{$('#side').classList.remove('on');render();scrollTo(0,0)});
+
+document.addEventListener('click',e=>{const t=e.target.closest('button,a,[data-open],.drop');if(!t)return;const d=t.dataset;
+ if(d.login){login(d.login);return}
+ if(d.fair){S.fair=d.fair;if(d.fair!=='all')ui.gfair=d.fair;save();if(!d.go)render()}
+ if(d.go){if(location.hash==='#'+d.go)render();else location.hash=d.go;return}
+ if(d.open!=null){openAct(+d.open);return}
+ if(d.ask){ask(d.ask);return}
+ if(d.gf){ui.gfair=d.gf;render()}
+ if(d.sec){ui.open[d.sec]=ui.open[d.sec]===false;render()}
+ if(d.per){ui.per=d.per;render()}
+ if(d.df!=null&&t.tagName==='BUTTON'){ui.dfilter=d.df;render()}
+ if(d.nt){ui.ntab=d.nt;ui.nopen=-1;render()}
+ if(d.note){const i=+d.note;ui.nopen=ui.nopen===i?-1:i;S.notes[i].read=1;save();render()}
+ if(d.rsel){ui.rsel=+d.rsel;render()}
+ if(d.agent){S.agents[d.agent]=S.day;logEv('agent',`Agente de ${AG.find(a=>a[0]===d.agent)[1]}: ${agentFind(d.agent)[0].replace(/<[^>]+>/g,'')}`,1);save();render();toast('Análisis ejecutado y registrado en el seguimiento.')}
+ if(d.apr!=null||d.rej!=null){const doc=S.docs.find(q=>q.id===+(d.apr??d.rej));if(doc&&doc.st==='apr'&&canApprove()){if(d.apr!=null){approve(doc);doc.note='Aprobado por '+ME().name;audit('Aprobó: '+ACTS[doc.act].name)}else{reject(doc,'Corrección solicitada por '+ME().name+'.');audit('Solicitó corrección: '+ACTS[doc.act].name)}S.st.man++;save();render();if(ui.drawer!=null)openAct(ui.drawer);toast(d.apr!=null?'Aprobado: actividad cerrada y dependencias notificadas.':'Corrección solicitada al responsable.')}return}
+ if(d.alst){ui.alst=d.alst;render();return}
+ const a=d.a;if(!a)return;
+ if(a==='lstep'){ui.lstep=1;render();return}
+ if(a==='lback'){ui.lstep=0;render();return}
+ if(a==='logout'){audit('Cierre de sesión');S.u=null;ui.lstep=1;closeD();save();render();return}
+ if(a==='step'){for(let i=0;i<+d.n;i++)step();ui.rsel=0;save();render();if(ui.drawer!=null)openAct(ui.drawer);const k=kp(FA());toast(`${fdl(now())}: ${k.c.done} completadas, ${k.c.late} retrasadas.`)}
+ if(a==='close')closeD();
+ if(a==='savep'){if(!canEdit(ACTS[+d.id]))return;const id=+d.id,v=+$('#dp').value,x=S.a[id];x.p=v;logEv('prog',`Avance registrado: ${ACTS[id].name} al ${v}%`,1);if(v>=100&&!x.r){addDoc(ACTS[id],docName(ACTS[id],S.docs.filter(q=>q.act===id).length+1),120000,ME().name);toast('Avance al 100%: el entregable pasa a revisión de requisitos.')}else toast('Avance guardado. Indicadores actualizados.');save();render();openAct(id)}
+ if(a==='gall'){const f=S.fair==='all'?ui.gfair:S.fair;const secs=[...new Set(FA(f).map(x=>x.s))];const allOpen=secs.every(s=>ui.open[f+s]!==false);secs.forEach(s=>ui.open[f+s]=!allOpen);render()}
+ if(a==='report'){const r=mkReport('Gerencial');S.reports.unshift(r);ui.rsel=0;logEv('rep','Informe gerencial generado bajo demanda.');save();if(location.hash!=='#reportes')location.hash='reportes';else render()}
+ if(a==='copyrep'){const r=S.reports[ui.rsel];navigator.clipboard.writeText(repText(r)).then(()=>toast('Informe copiado.'),()=>toast('No se pudo copiar en este navegador.'))}
+ if(a==='sendrep'){const r=S.reports[ui.rsel];if(!r.sent){r.sent=1;note('outlook','Gerencia',`Informe ${r.kind.toLowerCase()} de ferias · ${fd(pd(r.date))}`,repText(r));logEv('mail',`Informe ${r.kind.toLowerCase()} enviado a Gerencia.`);save();render();toast('Informe enviado a Gerencia (simulado).')}}
+ if(a==='readall'){myNotes().forEach(n=>n.read=1);save();render()}
+ if(a==='clearchat'){S.chat=[];save();render()}
+ if(a==='logmore'){ui.logn+=10;render()}
+ if(a==='reset'){if(!ui.cfgReset){ui.cfgReset=1;render();return}ui.cfgReset=0;const uu=S.u;init();S.u=uu;audit('Reinició la simulación');save();render();toast('Simulación reiniciada.')}
+});
+$('#ov').addEventListener('click',()=>{closeD();$('#side').classList.remove('on')});
+$('#menu').addEventListener('click',()=>$('#side').classList.toggle('on'));
+addEventListener('keydown',e=>{if(e.key==='Escape')closeD()});
+document.addEventListener('input',e=>{const t=e.target;
+ if(t.id==='gq'){ui.gq=t.value;render()}
+ if(t.id==='dp')$('#dpv').textContent=t.value+'%'});
+document.addEventListener('change',e=>{const t=e.target;
+ if(t.id==='gown'){ui.gown=t.value;render()}
+ if(t.id==='gst'){ui.gst=t.value;render()}
+ if(t.id==='dact')ui.dact=t.value;
+ if(t.id==='dfile'){upload([...t.files],ui.dact)}
+ if(t.id==='drfile'){upload([...t.files],t.dataset.id)}
+ if(t.dataset.tm!=null&&t.value){S.times[+t.dataset.tm]=t.value;save()}
+ if(t.name==='alst'){ui.alst=t.value;render()}
+ if(t.id==='alact'){ui.alact=+t.value;render()}
+ if(t.id==='lead'){S.lead=+t.value;save();toast('Anticipación de alertas actualizada.')}});
+document.addEventListener('submit',e=>{if(e.target.id==='askf'){e.preventDefault();const i=$('#askq');ask(i.value);i.value=''}});
+for(const ev of['dragover','dragenter'])document.addEventListener(ev,e=>{const d=e.target.closest&&e.target.closest('#drop');if(d){e.preventDefault();d.classList.add('on')}});
+document.addEventListener('dragleave',e=>{const d=e.target.closest&&e.target.closest('#drop');if(d)d.classList.remove('on')});
+document.addEventListener('drop',e=>{const d=e.target.closest&&e.target.closest('#drop');if(d){e.preventDefault();d.classList.remove('on');upload([...e.dataTransfer.files],ui.dact)}});
+
+function start(data){
+ if(data&&data.v===3&&data.a)S=data;else{try{const s=JSON.parse(localStorage.getItem('ccl-se-v3'));if(s&&s.v===3&&s.a)S=s}catch(e){}}
+ if(!S)init();
+ window.claude?.hot?.snapshot?.(()=>S);render()}
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+}
+</script>
+</body>
+</html>
