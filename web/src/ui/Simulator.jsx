@@ -1,0 +1,54 @@
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { GripHorizontal, Maximize2, Minus, Pause, Play, RotateCcw } from 'lucide-react'
+import { S, advance, atZero, lastDay, me, reset } from '../lib/engine.js'
+import { START } from '../lib/model.js'
+import { diff, fdl, fdy } from '../lib/dates.js'
+import { Tabs } from './kit.jsx'
+
+const KEY = 'ccl-se-sim', SPEED = { lenta: 2000, normal: 1000, rapida: 350 }, GAP = 8
+const saved = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {} } catch { return {} } }
+
+/** Ventana flotante de la demostración: está fuera del sistema, se mueve y se minimiza. */
+export default function Simulator({ live, setLive, toast, confirm }) {
+  const [v, setV] = useState(() => ({ r: 20, b: 20, min: innerWidth < 640, speed: 'normal', ...saved() })), box = useRef(null), from = useRef(null)
+  const put = (p) => setV((x) => ({ ...x, ...p })), end = lastDay(), over = S.day >= end
+  // La posición se mide desde abajo a la derecha y nunca sale de la pantalla.
+  const fit = (r, b) => { const e = box.current, W = document.documentElement.clientWidth; return { r: Math.max(GAP, Math.min(r, W - e.offsetWidth - GAP)), b: Math.max(GAP, Math.min(b, innerHeight - e.offsetHeight - GAP)) } }
+  useLayoutEffect(() => { const f = () => setV((x) => ({ ...x, ...fit(x.r, x.b) })); f(); addEventListener('resize', f); return () => removeEventListener('resize', f) }, [v.min])
+  useEffect(() => { try { localStorage.setItem(KEY, JSON.stringify(v)) } catch { /* sin espacio: solo se pierde la posición */ } }, [v])
+  useEffect(() => {
+    if (!live) return
+    const t = setInterval(() => {
+      if (!me()) return setLive(false)
+      if (S.day >= lastDay()) { setLive(false); return toast('La simulación llegó al final del proyecto.') }
+      advance(1)
+    }, SPEED[v.speed] || SPEED.normal)
+    return () => clearInterval(t)
+  }, [live, v.speed])
+  const drag = {
+    onPointerDown: (e) => { if (e.button || e.target.closest('button')) return; from.current = { x: e.clientX, y: e.clientY, r: v.r, b: v.b }; e.currentTarget.setPointerCapture(e.pointerId) },
+    onPointerMove: (e) => { const f = from.current; if (f) put(fit(f.r - e.clientX + f.x, f.b - e.clientY + f.y)) },
+    onPointerUp: () => { from.current = null }, onPointerCancel: () => { from.current = null },
+  }
+  const play = () => setLive(!live), PlayIcon = live ? Pause : Play, icon = 'grid size-9 shrink-0 place-items-center rounded-lg hover:bg-white/15'
+  return (
+    <aside ref={box} aria-label="Simulador de la demostración" className="fixed z-[15] overflow-hidden rounded-xl border border-navy bg-surface shadow-[0_14px_40px_rgb(9_36_66/.3)]" style={{ right: v.r, bottom: v.b }}>
+      <div {...drag} className="flex cursor-grab touch-none items-center gap-2 bg-navy py-1.5 pr-1.5 pl-3 text-white select-none active:cursor-grabbing">
+        {live ? <i className="live size-2.5 shrink-0 rounded-full bg-gold" /> : <GripHorizontal size={16} aria-hidden className="shrink-0 text-white/60" />}
+        <span className="mr-auto pr-2 text-sm font-semibold tabular-nums">{v.min ? fdy(S.day) : 'Simulador'}</span>
+        {v.min && <button className={icon} disabled={over} aria-label={live ? 'Pausar la simulación' : 'Simular en vivo'} title={live ? 'Pausar' : 'Simular en vivo'} onClick={play}><PlayIcon size={16} /></button>}
+        <button className={icon} aria-label={v.min ? 'Abrir el simulador' : 'Minimizar el simulador'} title={v.min ? 'Abrir' : 'Minimizar'} onClick={() => put({ min: !v.min })}>{v.min ? <Maximize2 size={15} /> : <Minus size={17} />}</button>
+      </div>
+      {!v.min && <div className="grid w-[272px] gap-3 p-3.5 text-sm">
+        <div>
+          <p className="font-semibold first-letter:uppercase">{fdl(S.day)}</p>
+          <div className="mt-2 h-1.5 rounded-full bg-line"><i className="grow block h-full rounded-full bg-gold" style={{ width: `${Math.max(0, Math.min(100, (100 * diff(START, S.day)) / (diff(START, end) || 1)))}%` }} /></div>
+        </div>
+        <button className={`btn ${live ? '' : 'btn-main'}`} disabled={over && !live} onClick={play}><PlayIcon size={16} /> {live ? 'Pausar' : over ? 'Proyecto terminado' : 'Simular en vivo'}</button>
+        <div className="grid grid-cols-3 gap-1.5">{[[1, '+1 día'], [7, '+7 días'], [30, '+30 días']].map(([n, l]) => <button key={n} className="btn min-h-9 px-1" onClick={() => advance(n)}>{l}</button>)}</div>
+        <div className="flex items-center justify-between gap-2"><span className="text-mute">Velocidad</span><Tabs label="Velocidad" value={v.speed} onChange={(speed) => put({ speed })} items={[['lenta', '½×'], ['normal', '1×'], ['rapida', '3×']]} /></div>
+        {!atZero() && <button className="link flex items-center gap-1.5 text-accent" onClick={() => confirm('Se borrarán todos tus cambios en este navegador. No se puede deshacer.', 'Empezar en 0', () => { setLive(false); reset(); toast('La demostración empieza en 0.') })}><RotateCcw size={14} aria-hidden /> Empezar en 0</button>}
+      </div>}
+    </aside>
+  )
+}

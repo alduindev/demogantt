@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
-import { Bell, Bot, CalendarDays, ChartGantt, ChevronsUpDown, ClipboardCheck, FileBarChart, FileText, FolderKanban, House, ListChecks, LogOut, Menu, Pause, Play, Settings, X } from 'lucide-react'
+import { Bell, Bot, CalendarDays, ChartGantt, ChevronsUpDown, ClipboardCheck, FileBarChart, FileText, FolderKanban, House, ListChecks, LogOut, Menu, Settings, X } from 'lucide-react'
 import { ROLES } from './lib/model.js'
-import { S, act, advance, can, canSee, getVersion, lastDay, login, logout, me, myAlerts, projects, setProject, storageFull, subscribe } from './lib/engine.js'
+import { S, act, can, canSee, getVersion, login, logout, me, myAlerts, projects, setProject, storageFull, subscribe } from './lib/engine.js'
 import { fdl } from './lib/dates.js'
 import { Avatar, Modal, Pick, UI } from './ui/kit.jsx'
 import Detail from './ui/Detail.jsx'
 import ActForm from './ui/ActForm.jsx'
+import Simulator from './ui/Simulator.jsx'
 import logo from './assets/logo-ccl.webp'
 import Inicio from './pages/Inicio.jsx'
 import Proyectos from './pages/Proyectos.jsx'
@@ -39,15 +40,6 @@ export default function App() {
     play: () => setLive(true),
     toast: (t) => { if (!t) return; setMsg(t); clearTimeout(timer.current); timer.current = setTimeout(() => setMsg(''), 4500) },
   }), [])
-  useEffect(() => {
-    if (!live) return
-    const t = setInterval(() => {
-      if (!me()) return setLive(false)
-      if (S.day >= lastDay()) { setLive(false); return ui.toast('La simulación llegó al final del proyecto.') }
-      advance(1)
-    }, 1000) // un día por segundo
-    return () => clearInterval(t)
-  }, [live])
   const u = me(), [page, arg] = hash.split('?')
   useEffect(() => { setMenu(false); scrollTo(0, 0) }, [hash])
   // Enlace directo a una actividad, como el que llevan los avisos: #act?12
@@ -87,18 +79,13 @@ export default function App() {
           <div className="sticky top-0 z-10 flex items-center justify-between bg-navy px-4 py-2 text-white lg:hidden"><button className="-ml-2 grid size-10 place-items-center" aria-label="Abrir menú" onClick={() => setMenu(true)}><Menu size={22} /></button><img src={logo} alt="Cámara de Comercio de Lima" width="800" height="182" className="h-7 w-auto" /></div>
           <header className="z-10 flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-line bg-surface px-4 py-2.5 sm:px-6 lg:sticky lg:top-0">
             {P.length > 1 || can('projects') ? <Pick aria-label="Proyecto" className="max-w-[60vw] font-semibold" value={S.cur || ''} onChange={(e) => setProject(+e.target.value || null)} items={[...P.map((p) => [p.id, p.name]), ...(P.length > 1 ? [['', 'Todos los proyectos']] : [])]} add={can('projects') ? ['Nuevo proyecto', () => ui.go('proyectos?nuevo')] : null} /> : <b className="text-[17px] font-semibold">{P[0]?.name}</b>}
-            <div className="flex flex-wrap items-center gap-2 text-sm sm:ml-auto">
-              <span><span className="text-mute">Día simulado:</span> <b className="font-semibold">{fdl(S.day)}</b></span>
-              <button className={`btn min-h-9 ${live ? '' : 'btn-main'}`} onClick={() => setLive(!live)}>{live ? <><i className="live size-2 rounded-full bg-late" /><Pause size={16} /> Pausar</> : <><Play size={16} /> Simular en vivo</>}</button>
-              <button className="btn min-h-9" onClick={() => advance(1)}>+1 día</button>
-              <button className="btn min-h-9" onClick={() => advance(7)}>+7 días</button>
-              <button className="btn min-h-9" onClick={() => advance(30)}>+30 días</button>
-            </div>
+            <p className="ml-auto text-sm font-medium first-letter:uppercase">{fdl(S.day)}</p>
           </header>
           {storageFull && <p role="alert" className="bg-gold px-4 py-2 text-sm font-medium text-navy sm:px-6">El navegador no tiene espacio para guardar más. Lo último que hiciste se perderá al cerrar la página.</p>}
-          <main className="mx-auto max-w-[1400px] p-4 sm:p-6"><div key={`${hash}-${u.id}-${S.cur}`} className="enter"><Current arg={arg} /></div></main>
+          <main className="mx-auto max-w-[1400px] p-4 pb-24 sm:p-6 sm:pb-24"><div key={`${hash}-${u.id}-${S.cur}`} className="enter"><Current arg={arg} /></div></main>
         </div>
       </div>
+      <Simulator live={live} setLive={setLive} toast={ui.toast} confirm={ui.confirm} />
       {shown && <Detail key={detail.id} id={detail.id} tab={detail.tab} onClose={() => setDetail((d) => (d === detail ? null : d))} />}
       {form && <ActForm id={form.id} preset={form.preset} onClose={() => setForm(null)} />}
       {ask && <Modal title={ask.action} onClose={() => setAsk(null)}>{(close) => <><p>{ask.text}</p><div className="mt-5 flex gap-2"><button className="btn border-late bg-late text-white hover:border-late hover:brightness-110" onClick={() => { close(); ask.fn() }}>{ask.action}</button><button className="btn" autoFocus onClick={close}>Cancelar</button></div></>}</Modal>}
